@@ -4,14 +4,15 @@ import chisel3._
 import chisel3.util._
 
 class TxBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
-    require(dataWidth == 8 || dataWidth == 16, "TX data width must be 8 or 16 bits")\
+    require(dataWidth == 16, "TX data width must be 16 bits")
     
     val io = IO(new Bundle {
         val clk = Input(Clock())
         
-        val tx_valid = Input(Bool())
-        val tx_ready = Output(Bool())
-        val tx_data  = Input(UInt(dataWidth.W))
+        val tx_ready_valid = Flipped(Decoupled(UInt(dataWidth.W)))
+
+        val databus16_8 = Input(Bool())
+        val validh = Input(Bool())
 
         val rpu = Output(Bool())
 
