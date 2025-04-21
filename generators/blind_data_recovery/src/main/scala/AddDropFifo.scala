@@ -1,28 +1,25 @@
 class AddDropFIFO extends Module {
   val io = IO(new Bundle {
-    val data_in = Input(Bool())    // Data to insert or drop
-    val insert = Input(Bool())     // Insert signal: when to add a bit
-    val drop = Input(Bool())       // Drop signal: when to remove a bit
-    val data_out = Output(Bool())  // Corrected data output
+    // Data to insert or drop (1-bit)
+    val data_in = Input(Bool())
+    // Insert signal: when to add a bit
+    val insert = Input(Bool())
+    // Drop signal: when to remove a bit
+    val drop = Input(Bool())
+    // Corrected data output (1-bit)
+    val data_out = Output(Bool())
   })
 
-  // Circular buffer (FIFO) with 25 cells, each holding 1-bit data
-  val fifo = RegInit(VecInit(Seq.fill(25)(false.B))) // 25-bit FIFO
-  val token_ptr = RegInit(0.U(5.W)) // Token pointer for active cell (5-bit wide)
+  // Async FIFO with 25 cells (1-bit each) for insertion/drop operations
+  val fifo = Module(new AsyncQueue(Bool(), 25))
 
-  // Insertion logic
-  when(io.insert) {
-    fifo(token_ptr) := io.data_in // Insert new data at the current token position
-    token_ptr := token_ptr + 1.U  // Move the token pointer to the next cell
-  }
+  // Only enqueue when insert signal is high
+  fifo.io.enq.bits := io.data_in
+  fifo.io.enq.valid := io.insert
 
-  // Dropping logic
-  when(io.drop) {
-    // Drop the current data by copying the next cell's data
-    fifo(token_ptr) := fifo(token_ptr + 1.U)
-    token_ptr := token_ptr + 1.U  // Move the token pointer to the next cell
-  }
+  // Ready to dequeue when drop signal is high
+  fifo.io.deq.ready := io.drop
 
-  // Output the data at the token pointer position
-  io.data_out := fifo(token_ptr)
+  // Output the data from the FIFO
+  io.data_out := fifo.io.deq.bits
 }
