@@ -1,15 +1,25 @@
 class AddDropFIFO extends Module {
   val io = IO(new Bundle {
-    val bitIn   = Input(UInt(8.W))
-    val valid   = Input(Bool())
-    val byteOut = Output(UInt(8.W))
+    // Data to insert or drop (1-bit)
+    val data_in = Input(Bool())
+    // Insert signal: when to add a bit
+    val insert = Input(Bool())
+    // Drop signal: when to remove a bit
+    val drop = Input(Bool())
+    // Corrected data output (1-bit)
+    val data_out = Output(Bool())
   })
 
-  // Simplified FIFO
-  val fifo = Module(new Queue(UInt(8.W), 32))
-  fifo.io.enq.valid := io.valid
-  fifo.io.enq.bits := io.bitIn
+  // Async FIFO with 25 cells (1-bit each) for insertion/drop operations
+  val fifo = Module(new AsyncQueue(Bool(), 25))
 
-  io.byteOut := fifo.io.deq.bits
-  fifo.io.deq.ready := true.B
+  // Only enqueue when insert signal is high
+  fifo.io.enq.bits := io.data_in
+  fifo.io.enq.valid := io.insert
+
+  // Ready to dequeue when drop signal is high
+  fifo.io.deq.ready := io.drop
+
+  // Output the data from the FIFO
+  io.data_out := fifo.io.deq.bits
 }
