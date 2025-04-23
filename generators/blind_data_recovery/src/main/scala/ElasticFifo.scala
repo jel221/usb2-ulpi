@@ -1,3 +1,10 @@
+package blind_data_recovery
+
+import chisel3._
+import chisel3.util._
+
+import chisel3.util.AsyncQueue
+
 class ElasticFIFO extends Module {
   val io = IO(new Bundle {
     // Write clock (480 MHz)
