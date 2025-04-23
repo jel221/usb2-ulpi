@@ -3,6 +3,8 @@ package blind_data_recovery
 import chisel3._
 import chisel3.util._
 
+import blind_data_recovery._
+
 class BlindDataRecovery extends Module {
   val io = IO(new Bundle {
     val serial_clk = Input(Clock())     // High-speed sampling clock (e.g., 2.4 GHz)

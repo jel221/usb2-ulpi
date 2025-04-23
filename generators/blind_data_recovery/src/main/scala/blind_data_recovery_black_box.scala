@@ -29,7 +29,7 @@ class BlindDataRecoveryBlackBox extends BlackBox with HasBlackBoxResource {
     val out_valid = Output(Bool())
 
     // The output or deserialized data
-    val data_out = Output(Bool)
+    val data_out = Output(Bool())
   })
   
   addResource("generators/usb2/src/main/resources/vsrc/bdr_stub.v")

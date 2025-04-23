@@ -2,9 +2,8 @@ package blind_data_recovery
 
 import chisel3._
 import chisel3.util._
-
-import chisel3.util.AsyncQueue
-
+// import chisel3.util.AsyncQueue
+import freechips.asyncqueue._
 
 class AddDropFIFO extends Module {
   val io = IO(new Bundle {
