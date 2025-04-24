@@ -23,27 +23,19 @@ class ElasticFIFO extends Module {
     val valid = Output(Bool())
   })
 
-  // Instantiating the ElasticFIFO with 16 entries
-  // val fifo = Module(new ElasticFIFO(Bool(), 16))
-  val fifo = Module(new ElasticFIFO(Bool(), ElasticFIFOParams(depth = 16)))
+  // Instantiate the ElasticFIFO
+  val fifo = Module(new ElasticFIFO)
 
-  // FIFO write data
-  fifo.io.enq.bits := io.write_data
+  // Connect write side logic (480 MHz clock)
+  fifo.io.write_data := io.write_data
+  fifo.io.write_clk := io.write_clk
 
-  // Only insert when FIFO is not full
-  fifo.io.enq.valid := !fifo.io.full
+  // Connect read side logic (RX Logic clock)
+  fifo.io.read_clk := io.read_clk
 
-  // FIFO read side
-  fifo.io.deq.ready := true.B // Always ready to consume data from FIFO
-
-  // Connecting the output data
-  io.read_data := fifo.io.deq.bits
-  io.valid := fifo.io.deq.valid
+  // Output signals
+  io.read_data := fifo.io.read_data
+  io.valid := fifo.io.valid
   io.empty := fifo.io.empty
   io.full := fifo.io.full
-
-  // Connect write and read clocks to the FIFO module
-  fifo.clock := io.write_clk
-  fifo.io.enq.clock := io.write_clk
-  fifo.io.deq.clock := io.read_clk
 }

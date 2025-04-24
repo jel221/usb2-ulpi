@@ -4,54 +4,55 @@ import chisel3._
 import chisel3.util._
 
 case class ElasticFIFOParams(
-  // FIFO depth
-  depth: Int = 8,
-  // Synchronization depth
-  sync: Int = 3,
-  // Whether this is safe for clock crossing
-  safe: Boolean = true,
-  // Narrowing the write path to reduce level shifters
-  narrow: Boolean = false
+  depth: Int = 16,   // FIFO depth (default 16 entries)
+  sync: Int = 3,     // Synchronization depth (default 3)
+  safe: Boolean = true, // Safe operation for clock crossing
+  narrow: Boolean = false // Narrowing the write path to reduce level shifters
 )
 
-class ElasticFIFO[T <: Data](gen: T, params: ElasticFIFOParams = ElasticFIFOParams()) extends Module {
+class ElasticFIFO extends Module {
   val io = IO(new Bundle {
-    // Enqueue and dequeue interfaces
-    val enq = Flipped(Decoupled(gen))  // Write side
-    val deq = Decoupled(gen)           // Read side
-
-    // Clock and reset domains
-    val enq_clock = Input(Clock())
-    val deq_clock = Input(Clock())
-    val enq_reset = Input(Bool())
-    val deq_reset = Input(Bool())
+    // Write clock (480 MHz)
+    val write_clk = Input(Clock())
+    // Read clock (RX Logic clock)
+    val read_clk = Input(Clock())
+    // Data to write (1 bit)
+    val write_data = Input(Bool())
+    // Data to read (1 bit)   
+    val read_data = Output(Bool())
+    // FIFO empty signal
+    val empty = Output(Bool())
+    // FIFO full signal
+    val full = Output(Bool())
+    // Valid signal for the read data
+    val valid = Output(Bool())
   })
 
-  // FIFO buffer (using a register array)
-  val ram = Mem(params.depth, gen)
+  // Internal FIFO buffer (RAM)
+  val ram = Mem(16, Bool())  // 16 entries, 1 bit wide (for simplicity)
 
-  // Write pointer and read pointer
-  val writePtr = RegInit(0.U(log2Ceil(params.depth).W))
-  val readPtr = RegInit(0.U(log2Ceil(params.depth).W))
+  // Write and read pointers (for FIFO depth 16)
+  val writePtr = RegInit(0.U(4.W))  // 4 bits for 16 depth
+  val readPtr = RegInit(0.U(4.W))
 
-  // Synchronize read pointer from the write domain to the read domain
-  val syncReadPtr = RegInit(0.U(log2Ceil(params.depth).W))
-  syncReadPtr := ShiftRegister(writePtr, params.sync)
+  // Synchronize the read pointer from write clock domain to the read clock domain
+  val syncReadPtr = RegInit(0.U(4.W))
+  syncReadPtr := ShiftRegister(writePtr, 3)
 
-  // Gray encoding for pointers to avoid metastability
+  // Gray encoding for pointer synchronization
   val writeGray = writePtr ^ (writePtr >> 1)
   val readGray = readPtr ^ (readPtr >> 1)
   val syncReadGray = syncReadPtr ^ (syncReadPtr >> 1)
 
-  // Write logic
-  when(io.enq.valid && !isFull) {
-    ram(writePtr) := io.enq.bits
+  // Write logic: Enqueue data into FIFO if not full
+  when(io.write_data.asBool && !isFull) {
+    ram(writePtr) := io.write_data
     writePtr := writePtr + 1.U
   }
 
-  // Read logic
-  when(io.deq.ready && !isEmpty) {
-    io.deq.bits := ram(readPtr)
+  // Read logic: Dequeue data from FIFO if not empty
+  when(io.valid && !isEmpty) {
+    io.read_data := ram(readPtr)
     readPtr := readPtr + 1.U
   }
 
@@ -60,11 +61,11 @@ class ElasticFIFO[T <: Data](gen: T, params: ElasticFIFOParams = ElasticFIFOPara
   def isEmpty: Bool = writePtr === readPtr
 
   // Valid/Ready handshaking
-  io.enq.ready := !isFull
-  io.deq.valid := !isEmpty
+  io.valid := !isEmpty
+  io.full := isFull
+  io.empty := isEmpty
 
-  // Synchronize the pointer across the clock domain
-  io.deq.ready := !isFull
-  io.enq.valid := !isEmpty
+  // Valid/Ready for the enqueue side (write side)
+  io.write_data := !isFull
+  io.valid := !isEmpty
 }
-
