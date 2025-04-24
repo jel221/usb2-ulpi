@@ -3,7 +3,6 @@ package blind_data_recovery
 import chisel3._
 import chisel3.util._
 // import chisel3.util.AsyncQueue
-import freechips.asyncqueue._
 
 class AddDropFIFO extends Module {
   val io = IO(new Bundle {
@@ -18,7 +17,7 @@ class AddDropFIFO extends Module {
   })
 
   // Async FIFO with 25 cells (1-bit each) for insertion/drop operations
-  val fifo = Module(new AsyncQueue(Bool(), 25))
+  val fifo = Module(new Queue(Bool(), 25))
 
   // Only enqueue when insert signal is high
   fifo.io.enq.bits := io.data_in
