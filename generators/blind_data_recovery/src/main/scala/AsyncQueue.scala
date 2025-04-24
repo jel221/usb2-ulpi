@@ -3,14 +3,9 @@ package asyncqueue
 import chisel3._
 import chisel3.util._
 
-case class AsyncQueueParams(
-  depth: Int = 16,   // FIFO depth (default 16 entries)
-  sync: Int = 3,     // Synchronization depth (default 3)
-  safe: Boolean = true, // Safe operation for clock crossing
-  narrow: Boolean = false // Narrowing the write path to reduce level shifters
-)
+class AsyncQueue(depth: Int) extends Module {
+  require(depth > 0 && isPow2(depth), "FIFO depth must be a positive power of 2")
 
-class AsyncQueue extends Module {
   val io = IO(new Bundle {
     // Write clock (480 MHz)
     val write_clk = Input(Clock())
@@ -26,20 +21,24 @@ class AsyncQueue extends Module {
     val full = Output(Bool())
     // Valid signal for the read data
     val valid = Output(Bool())
+    // Enqueue reset signal
+    val enq_reset = Input(Bool())  // Add this for resetting the enqueue side
+    // Dequeue ready signal
+    val deq_ready = Output(Bool()) // Ready signal for dequeue side
   })
 
-  // Internal FIFO buffer (RAM)
-  val ram = Mem(16, Bool())  // 16 entries, 1 bit wide (for simplicity)
+  // Internal FIFO buffer (1-bit wide, parametrized depth)
+  val ram = Mem(depth, Bool())  // Use parametrized depth
 
-  // Write and read pointers (for FIFO depth 16)
-  val writePtr = RegInit(0.U(4.W))  // 4 bits for 16 depth
-  val readPtr = RegInit(0.U(4.W))
+  // Write and read pointers (log2(depth) bits for depth)
+  val writePtr = RegInit(0.U(log2Ceil(depth).W))  // Log2 of the depth to get the required bits
+  val readPtr = RegInit(0.U(log2Ceil(depth).W))
 
   // Synchronize the read pointer from write clock domain to the read clock domain
-  val syncReadPtr = RegInit(0.U(4.W))
+  val syncReadPtr = RegInit(0.U(log2Ceil(depth).W))
   syncReadPtr := ShiftRegister(writePtr, 3)
 
-  // Gray encoding for pointer synchronization
+  // Gray encoding for pointers to avoid metastability
   val writeGray = writePtr ^ (writePtr >> 1)
   val readGray = readPtr ^ (readPtr >> 1)
   val syncReadGray = syncReadPtr ^ (syncReadPtr >> 1)
@@ -65,7 +64,12 @@ class AsyncQueue extends Module {
   io.full := isFull
   io.empty := isEmpty
 
-  // Valid/Ready for the enqueue side (write side)
-  io.write_data := !isFull
-  io.valid := !isEmpty
+  // Enqueue reset: Reset FIFO when `enq_reset` is asserted
+  when(io.enq_reset) {
+    writePtr := 0.U
+    readPtr := 0.U
+  }
+
+  // Dequeue Ready: Assert if the FIFO is not empty
+  io.deq_ready := !isEmpty
 }

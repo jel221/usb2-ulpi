@@ -23,8 +23,8 @@ class ElasticFIFO extends Module {
     val valid = Output(Bool())
   })
 
-  // Instantiate the AsyncQueue
-  val fifo = Module(new AsyncQueue)
+  // Instantiate the AsyncQueue with depth 16
+  val fifo = Module(new AsyncQueue(16))
 
   // Connect write side logic (480 MHz clock)
   fifo.io.write_data := io.write_data

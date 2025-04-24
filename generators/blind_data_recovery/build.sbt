@@ -11,6 +11,9 @@ lazy val blindDataRecovery = (project in file("."))
       "org.scalatest" %% "scalatest" % "3.2.9" % Test
     ),
 
+    // Include src/tests for test sources
+    unmanagedSourceDirectories in Test += baseDirectory.value / "src" / "tests",
+
     scalacOptions ++= Seq(
       "-deprecation",
       "-feature",
