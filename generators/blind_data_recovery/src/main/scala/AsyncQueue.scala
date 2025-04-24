@@ -3,14 +3,14 @@ package asyncqueue
 import chisel3._
 import chisel3.util._
 
-case class ElasticFIFOParams(
+case class AsyncQueueParams(
   depth: Int = 16,   // FIFO depth (default 16 entries)
   sync: Int = 3,     // Synchronization depth (default 3)
   safe: Boolean = true, // Safe operation for clock crossing
   narrow: Boolean = false // Narrowing the write path to reduce level shifters
 )
 
-class ElasticFIFO extends Module {
+class AsyncQueue extends Module {
   val io = IO(new Bundle {
     // Write clock (480 MHz)
     val write_clk = Input(Clock())
