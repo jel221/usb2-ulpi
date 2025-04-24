@@ -43,6 +43,9 @@ class AsyncQueue(depth: Int) extends Module {
   val readGray = readPtr ^ (readPtr >> 1)
   val syncReadGray = syncReadPtr ^ (syncReadPtr >> 1)
 
+  // Initialize read_data to 0 at the beginning
+  io.read_data := false.B // Default initialization
+  
   // Write logic: Enqueue data into FIFO if not full
   when(io.write_data.asBool && !isFull) {
     ram(writePtr) := io.write_data
