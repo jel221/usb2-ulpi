@@ -19,9 +19,9 @@ class Oversampler extends Module {
     // Shift register logic
     for (i <- 0 until 5) {
       if (i == 0) {
-        dffs(i) := RegNext(io.data_in, init = false.B)
+        dffs(i) := io.data_in
       } else {
-        dffs(i) := RegNext(dffs(i - 1), init = false.B)
+        dffs(i) := dffs(i - 1)
       }
     }
   }
