@@ -1,6 +1,7 @@
 import chisel3._
 import chiseltest._
 import org.scalatest.flatspec.AnyFlatSpec
+import blind_data_recovery._
 
 class OversamplerTest extends AnyFlatSpec with ChiselScalatestTester {
   "Oversampler" should "capture 5 copies of each input bit per logic clock" in {

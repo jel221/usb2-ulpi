@@ -1,6 +1,7 @@
 import chisel3._
 import chiseltest._
 import org.scalatest.flatspec.AnyFlatSpec
+import blind_data_recovery._
 
 class DeserializerTest extends AnyFlatSpec with ChiselScalatestTester {
   behavior of "Deserializer (LSB-first)"
