@@ -1,16 +1,20 @@
+package blind_data_recovery
+
+import chisel3._
+import chisel3.util._
+
 class Oversampler extends Module {
   val io = IO(new Bundle {
-    // Serial data input
-    val data_in = Input(Bool())
-    // 5 samples per bit period
-    val samples = Output(Vec(5, Bool()))
+    val serial_clk = Input(Clock())           // Now passed in as IO
+    val data_in    = Input(Bool())
+    val samples    = Output(Vec(5, Bool()))
   })
 
-  // 5 D flip-flops to store the oversampled data
+  // Register array to hold oversampled bits
   val dffs = withClockAndReset(io.serial_clk, reset) {
     RegInit(VecInit(Seq.fill(5)(false.B)))
   }
-  
+
   withClock(io.serial_clk) {
     // Shift register logic
     for (i <- 0 until 5) {
@@ -21,6 +25,7 @@ class Oversampler extends Module {
       }
     }
   }
-  // Oversampled Data
+
+  // Output oversampled data
   io.samples := dffs
 }

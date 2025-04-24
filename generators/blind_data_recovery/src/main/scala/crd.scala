@@ -1,10 +1,12 @@
+package blind_data_recovery
+
 import chisel3._
 import chisel3.util._
 
 class CRD extends Module {
   val io = IO(new Bundle {
     val reset = Input(Bool())
-    val data = Input(UInt(5.W))
+    val data = Input(Vec(5, Bool()))
     val CRD = Output(Bool())
     val ADD = Output(Bool())
     val DROP = Output(Bool())
@@ -17,7 +19,7 @@ class CRD extends Module {
   val ADD_r      = RegInit(false.B)
   val DROP_r     = RegInit(false.B)
 
-  val data_w     = io.data
+  val data_w     = io.data.asUInt
   val data_2_w   = data_r
   val flag_w     = Wire(UInt(5.W))
   val ctrl_w     = Wire(UInt(3.W))

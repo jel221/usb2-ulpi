@@ -14,22 +14,25 @@ class BlindDataRecovery extends Module {
   })
 
   // Instantiate oversampler and CRD
-  val oversampler = withClock(io.serial_clk) { Module(new Oversampler()) }
-  val crd = withClock(io.serial_clk) { Module(new CRD()) }
+  val oversampler = Module(new Oversampler())
+  val crd = Module(new CRD())
 
-  // Connect serial input
+  // Connect clocks to submodules
+  oversampler.io.serial_clk := io.serial_clk
+
+  // Connect inputs
   oversampler.io.data_in := io.data_in
 
-  // Connect oversampler to CRD
   crd.io.data := oversampler.io.samples
+  crd.io.reset := io.reset
 
   // Instantiate Elastic Fifo for crossing clock domains between 2.4 GHz and 480 MHz
   val elasticFifo = Module(new ElasticFIFO())
 
   // Connect CRD to ElasticFIFO (write side)
-  elasticFifo.io.write_data := crd.io.bits   
+  elasticFifo.io.write_data := crd.io.CRD   
   elasticFifo.io.write_clk := io.serial_clk  
-  elasticFifo.io.valid := crd.io.valid  
+  // elasticFifo.io.valid := crd.io.valid  
   // TODO: complete elastic fifo
 
   // TODO: Next step is to use the CDR, ADD, DROP signals

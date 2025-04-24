@@ -3,7 +3,7 @@ package blind_data_recovery
 import chisel3._
 import chisel3.util._
 
-import chisel3.util.AsyncQueue
+import chisel3.experimental.AsyncQueue
 
 
 class AddDropFIFO extends Module {
