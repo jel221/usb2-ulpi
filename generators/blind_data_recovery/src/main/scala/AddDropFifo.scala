@@ -3,55 +3,66 @@ package blind_data_recovery
 import chisel3._
 import chisel3.util._
 
+/**
+ * Chisel translation of the AD-FIFO from the USB 2.0 blind data recovery paper.
+ */
 class AddDropFIFO(val depth: Int = 25) extends Module {
   val io = IO(new Bundle {
-    // Input data bit
-    val data_in  = Input(Bool())
-    // Insert a bit (shift token right, write dummy bit)
-    val insert   = Input(Bool())
-     // Drop a bit (shift token left)
-    val drop     = Input(Bool())
-    // Corrected output bit
-    val data_out = Output(Bool())
+    val data_in  = Input(Bool()) // serial input data bit
+    val insert   = Input(Bool()) // insert a dummy bit (token moves right)
+    val drop     = Input(Bool()) // drop a bit (token moves left)
+    val data_out = Output(Bool()) // recovered output bit
   })
 
-  // Circular FIFO of 1-bit registers
+  // FIFO buffer of 1-bit registers
   val fifo = RegInit(VecInit(Seq.fill(depth)(false.B)))
+  val token = RegInit((depth / 2).U(log2Ceil(depth).W)) // Start from midpoint
 
-  // Token points to the current output cell
-  // Start from center
-  val token = RegInit((depth / 2).U(log2Ceil(depth).W))  
+  // FSM state for handling insert delay (2-cycle behavior)
+  val sIdle :: sInsert1 :: sInsert2 :: Nil = Enum(3)
+  val state = RegInit(sIdle)
+  val insertedBit = Reg(Bool())
 
-  // Input write pointer
-  val write_ptr = RegInit(0.U(log2Ceil(depth).W))
-
-  // Default: shift FIFO content
-  when(!io.insert && !io.drop) {
-    // Shift left: enqueue new bit at the head
-    for (i <- (depth - 1) to 1 by -1) {
-      fifo(i) := fifo(i - 1)
-    }
-    fifo(0) := io.data_in
-  }.elsewhen(io.insert) {
-    // Insert a dummy bit (flip of next token cell or just '1' if out of range)
-    for (i <- (depth - 1) to 1 by -1) {
-      fifo(i) := fifo(i - 1)
-    }
-    val nextBit = Mux(token + 1.U < depth.U, fifo(token + 1.U), true.B)
-    // Invert the next bit to preserve edge
-    fifo(0) := ~nextBit
-    // Shift token right
-    token := Mux(token < (depth - 1).U, token + 1.U, token)
-  }.elsewhen(io.drop) {
-    // Normal enqueue
-    for (i <- (depth - 1) to 1 by -1) {
-      fifo(i) := fifo(i - 1)
-    }
-    fifo(0) := io.data_in
-    // Shift token left (drop bit)
-    token := Mux(token > 0.U, token - 1.U, token)
+  // Default behavior: left shift
+  val shiftedFifo = Wire(Vec(depth, Bool()))
+  shiftedFifo(0) := io.data_in
+  for (i <- 1 until depth) {
+    shiftedFifo(i) := fifo(i - 1)
   }
 
-  // Output the token cell
+  switch(state) {
+    is(sIdle) {
+      when(io.insert) {
+        val nextBit = Mux(token + 1.U < depth.U, fifo(token + 1.U), true.B)
+        insertedBit := ~nextBit // inverted for edge preservation
+        state := sInsert1
+        // Don't move token or shift yet
+      }.elsewhen(io.drop) {
+        // Drop current token bit: shift token left, enqueue new data
+        fifo := shiftedFifo
+        when(token > 0.U) { token := token - 1.U }
+      }.otherwise {
+        // Normal data enqueue
+        fifo := shiftedFifo
+      }
+    }
+    is(sInsert1) {
+      // Write the dummy bit (inverted following cell)
+      val insertShift = Wire(Vec(depth, Bool()))
+      insertShift(0) := insertedBit
+      for (i <- 1 until depth) {
+        insertShift(i) := fifo(i - 1)
+      }
+      fifo := insertShift
+      when(token < (depth - 1).U) { token := token + 1.U }
+      state := sInsert2
+    }
+    is(sInsert2) {
+      // Second cycle: normal enqueue resumes
+      fifo := shiftedFifo
+      state := sIdle
+    }
+  }
+
   io.data_out := fifo(token)
 }

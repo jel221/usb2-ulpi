@@ -24,7 +24,25 @@ class BlindDataRecovery extends Module {
   oversampler.io.data_in := io.data_in
 
   crd.io.data := oversampler.io.samples
-  
+  crd.io.reset := io.reset
+
+  // Add Drop Fifo
+
+  // 25-cell AD-FIFO
+  val addDrop = Module(new AddDropFIFO(25))
+
+  // // Recovered bit from CRD
+  // addDrop.io.data_in := crd.io.data
+  // // Insert signal from CRD logic
+  // addDrop.io.insert := crd.io.insert
+  // // Drop signal from CRD logic
+  // addDrop.io.drop := crd.io.drop
+  // // Output from AD-FIFO
+  // io.data_out := addDrop.io.data_out
+  // io.out_valid := true.B
+
+  // TODO: Next step is to use the CDR, ADD, DROP signals
+
   // Placeholder output
   io.out_valid := false.B
   io.data_out := false.B
