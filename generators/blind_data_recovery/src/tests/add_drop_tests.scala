@@ -61,4 +61,30 @@ class AddDropFIFOTest extends AnyFlatSpec with ChiselScalatestTester {
       // token moved right, dummy bit injected (should be inversion of next)
     }
   }
+
+  it should "repeat the Verilog testbench" in {
+    test(new AddDropFIFO(depth = 8)) { c =>
+      val pattern = Seq(
+        (false.B, false.B, true.B),  // enqueue 1
+        (false.B, false.B, false.B), // enqueue 0
+        (false.B, false.B, true.B),  // enqueue 1
+        (false.B, false.B, false.B), // enqueue 0
+        (true.B, false.B, false.B),  // insert dummy
+        (false.B, false.B, true.B),  // enqueue 1
+        (false.B, true.B, false.B),  // drop bit
+        (false.B, false.B, true.B)   // enqueue 1
+      )
+
+      for ((ins, drop, data) <- pattern) {
+        c.io.insert.poke(ins)
+        c.io.drop.poke(drop)
+        c.io.data_in.poke(data)
+        c.clock.step()
+      }
+
+      // Check expected output manually
+      println(s"Final output at token = ${c.io.data_out.peek().litToBoolean}")
+    }
+  }
+
 }
