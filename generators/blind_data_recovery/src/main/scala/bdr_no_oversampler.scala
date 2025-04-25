@@ -7,14 +7,10 @@ class BlindDataRecoveryNoOversampler extends Module {
   val io = IO(new Bundle {
     val logic_clk  = Input(Clock())     // Lower-speed logic clock
     val reset      = Input(Bool())      // System reset
-    val data_in    = Input(Bool())      // Serial data input
+    val data_in    = Input(Vec(5, Bool()))
     val out_valid  = Output(Bool())     // Indicates if data_out is valid
     val data_out   = Output(Bool())     // Deserialized output (placeholder)
   })
-
-  // // Instantiate oversampler and CRD
-  // val oversampler = Module(new Oversampler())
-  // val crd = Module(new CRD())
 
   // Coarse Recovery Detector (CRD)
   val crd = Module(new CRD())
@@ -22,7 +18,7 @@ class BlindDataRecoveryNoOversampler extends Module {
   crd.io.reset := io.reset
 
   // 25-cell AD-FIFO
-  val addDrop = Module(new AddDropFIFO(25))
+  val addDrop = Module(new AddDropFIFO(25, tokenStart = 0))
   addDrop.io.data_in := crd.io.CRD
   addDrop.io.insert := crd.io.ADD
   addDrop.io.drop := crd.io.DROP
