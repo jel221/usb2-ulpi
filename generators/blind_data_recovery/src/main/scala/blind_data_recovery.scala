@@ -13,37 +13,30 @@ class BlindDataRecovery extends Module {
     val data_out   = Output(Bool())     // Deserialized output (placeholder)
   })
 
-  // Instantiate oversampler and CRD
-  val oversampler = Module(new Oversampler())
-  val crd = Module(new CRD())
+  // // Instantiate oversampler and CRD
+  // val oversampler = Module(new Oversampler())
+  // val crd = Module(new CRD())
 
+  // Oversampler
+  val oversampler = withClock(io.serial_clk) { Module(new Oversampler()) }
   // Connect clocks to submodules
   oversampler.io.serial_clk := io.serial_clk
-
-  // Connect inputs
+   // Connect inputs
   oversampler.io.data_in := io.data_in
 
+  // Coarse Recovery Detector (CRD)
+  val crd = withClock(io.logic_clk) { Module(new CRD()) }
   crd.io.data := oversampler.io.samples
   crd.io.reset := io.reset
 
-  // Add Drop Fifo
-
   // 25-cell AD-FIFO
-  val addDrop = Module(new AddDropFIFO(25))
+  val addDrop = withClock(io.logic_clk) { Module(new AddDropFIFO(25)) }
+  addDrop.io.data_in := crd.io.CRD
+  addDrop.io.insert := crd.io.ADD
+  addDrop.io.drop := crd.io.DROP
 
-  // // Recovered bit from CRD
-  // addDrop.io.data_in := crd.io.data
-  // // Insert signal from CRD logic
-  // addDrop.io.insert := crd.io.insert
-  // // Drop signal from CRD logic
-  // addDrop.io.drop := crd.io.drop
-  // // Output from AD-FIFO
-  // io.data_out := addDrop.io.data_out
-  // io.out_valid := true.B
-
-  // TODO: Next step is to use the CDR, ADD, DROP signals
-
-  // Placeholder output
-  io.out_valid := false.B
-  io.data_out := false.B
+  // Outputs
+  io.data_out := addDrop.io.data_out
+  io.out_valid := true.B 
+  
 }
