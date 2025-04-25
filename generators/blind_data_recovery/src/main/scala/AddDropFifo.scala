@@ -5,8 +5,9 @@ import chisel3.util._
 
 /**
  * Chisel translation of the AD-FIFO from the USB 2.0 blind data recovery paper.
+ * Modified to support optional low-latency mode by starting token at index 0.
  */
-class AddDropFIFO(val depth: Int = 25) extends Module {
+class AddDropFIFO(val depth: Int = 25, val tokenStart: Int = -1) extends Module {
   val io = IO(new Bundle {
     val data_in  = Input(Bool()) // serial input data bit
     val insert   = Input(Bool()) // insert a dummy bit (token moves right)
@@ -16,7 +17,10 @@ class AddDropFIFO(val depth: Int = 25) extends Module {
 
   // FIFO buffer of 1-bit registers
   val fifo = RegInit(VecInit(Seq.fill(depth)(false.B)))
-  val token = RegInit((depth / 2).U(log2Ceil(depth).W)) // Start from midpoint
+
+  // Use tokenStart if provided, otherwise default to midpoint
+  val tokenInit = if (tokenStart >= 0) tokenStart else depth / 2
+  val token = RegInit(tokenInit.U(log2Ceil(depth).W))
 
   // FSM state for handling insert delay (2-cycle behavior)
   val sIdle :: sInsert1 :: sInsert2 :: Nil = Enum(3)

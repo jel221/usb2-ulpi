@@ -87,4 +87,19 @@ class AddDropFIFOTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  it should "output immediately if token starts at 0" in {
+    test(new AddDropFIFO(depth = 8, tokenStart=0)) { c =>
+      // Set token to 0 manually (simulate a modified version)
+      c.io.insert.poke(false.B)
+      c.io.drop.poke(false.B)
+      c.io.data_in.poke(true.B)
+
+      // Shift in one cycle
+      c.clock.step(1)
+
+      // Expect output to reflect the first input immediately
+      c.io.data_out.expect(true.B)
+    }
+  }
+
 }
