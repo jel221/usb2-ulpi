@@ -27,10 +27,14 @@ class UlpiBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
     val tx_valid = Output(Bool())
     val tx_ready = Input(Bool())
     val tx_data = Output(UInt(dataWidth.W))
+    val tx_eop = Output(Bool())
     
     val rx_valid = Input(Bool())
     val rx_ready = Output(Bool())
     val rx_data = Input(UInt(dataWidth.W))
+    val rx_active = Input(Bool())
+    val rx_error = Input(Bool())
+    val rx_linestate = Input(UInt(2.W))
   })
 }
 
