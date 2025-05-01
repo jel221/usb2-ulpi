@@ -7,6 +7,7 @@ import freechips.rocketchip.diplomacy._
 import freechips.rocketchip.regmapper._
 import freechips.rocketchip.subsystem._
 import freechips.rocketchip.tilelink._
+import chisel3.experimental.Analog
 
 
 class UlpiBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
@@ -17,8 +18,7 @@ class UlpiBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
     val clk = Input(Clock()) // 60 MHz
     val rst = Input(Reset())
 
-    val ulpi_data_out = Output(UInt(dataWidth.W))
-    val ulpi_data_in = Input(UInt(dataWidth.W))
+    val ulpi_data = Analog(dataWidth.W)
     
     val ulpi_dir = Output(Bool())
     val ulpi_stp = Input(Bool())
@@ -60,8 +60,8 @@ trait UtmTop extends HasRegMap {
     Module(new UlpiPHY(8))
   }
 
-  ulpi_data_out := utm.io.ulpi_data_out
-  utm.io.ulpi_data_in  := ulpi_data_in
+  ulpi_data_out := utm.io.ulpi_data
+  utm.io.ulpi_data  := ulpi_data_in
 
   regmap(
     0x00 -> Seq(

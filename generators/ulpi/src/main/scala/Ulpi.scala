@@ -3,6 +3,7 @@ package utm
 import chisel3._
 import chisel3.util._
 import chisel3.util.{switch, is}
+import chisel3.experimental.Analog
 
 
 // UTM is an MMIO peripheral.
@@ -39,9 +40,7 @@ class UlpiPHY(dataWidth: Int)
     val clk = Input(Clock()) // 60 MHz
     val rst = Input(Reset())
 
-    // TODO: Change this
-    val ulpi_data_out = Output(UInt(dataWidth.W))
-    val ulpi_data_in = Input(UInt(dataWidth.W))
+    val ulpi_data = Analog(dataWidth.W)
     
     val ulpi_dir = Output(Bool())
     val ulpi_stp = Input(Bool())
@@ -53,93 +52,116 @@ class UlpiPHY(dataWidth: Int)
     val tx_eop = Output(Bool())
     
     val rx_valid = Input(Bool())
-    val rx_ready = Output(Bool())
+    // val rx_ready = Output(Bool()) No need for an RX READY.
     val rx_data = Input(UInt(dataWidth.W))
     val rx_active = Input(Bool())
     val rx_error = Input(Bool())
     val rx_linestate = Input(UInt(2.W))
+    val vbus_state = Input(UInt(2.W))
+    val host_disconnect = Input(Bool())
+    val ldGnd = Input(Bool())
   })
+
+  val regmap = Module(new UlpiRegmap)
+  
+  /* Common circuits */
+  def risingedge(x: Bool) = x && !RegNext(x)
 
   /* Note:
   I think most things here operate under the principle of "Good code documents itself."
   But I also believe people have a misplaced faith in their ability to write "good code".
   So I'm just going to write in comments as I'd like. */
 
+  val ulpi_data_in = Wire(UInt(dataWidth.W))
+  val ulpi_data_out = Wire(UInt(dataWidth.W))
+  ulpi_data_in := io.ulpi_data
+  io.ulpi_data := ulpi_data_out
+
   // Current state.
   val state = RegInit(Idle)
   // Next state after turnaround.
   val next_state = RegInit(Idle)
 
+  val prev_data = RegInit(0.U(8.W))
+  prev_data := ulpi_data_in
+  val prev_data_addr = Wire(0.U(6.W))
+  prev_data_addr := prev_data(5, 0)
+
+  io.tx_eop := (state === TxData && io.ulpi_stp)
 
   // By default the LINK is driving data.
-  val dir1 = RegInit(false.B)
-  io.ulpi_dir := dir1
+  val ulpi_dir_w = Wire(Bool())
+  val tx_in_progress = RegInit(false.B)
 
-  // The LINK should be ready for any number of bytes.
-  io.rx_ready := (state === RxCmd || state === RxData)
+  ulpi_dir_w := risingedge(io.rx_active) && !tx_in_progress // TODO
+  io.ulpi_dir := ulpi_dir_w
 
-  val txcmd_packet_type  = CmdCode(io.ulpi_data_in(7, 6))
+  // Turnaround latch.
+  val turnaround = Wire(Bool())
+  turnaround := risingedge(ulpi_dir_w)
+
+  val txcmd_packet_type  = CmdCode(ulpi_data_in(7, 6))
   val txcmd_packet_type1 = RegNext(txcmd_packet_type)
 
-  
-  
-  //val dir_rising_edge  = risingEdge(dir)
-  //val dir_falling_edge = fallingEdge(dir)
-  //val dir_edge         = dir_rising_edge || dir_falling_edge
-//
+  val rxcmd_packet = Wire(UInt(8.W))
+  rxcmd_packet(7) := false.B // Carkit mode is optional.
+  rxcmd_packet(6) := io.ldGnd
+
+  rxcmd_packet(5) := io.host_disconnect || (io.rx_active && io.rx_error)
+  rxcmd_packet(4) := !io.host_disconnect && (io.rx_active)
+
+  rxcmd_packet(3) := io.vbus_state(1)
+  rxcmd_packet(2) := io.vbus_state(0)
+
+  rxcmd_packet(1) := io.rx_linestate(1)
+  rxcmd_packet(0) := io.rx_linestate(0)
+
+
+  /* FSM START */
   switch (state) {
     is (Idle) {
-        // DIR MUST BE LOW IN IDLE.
-
-        // Priority 1: LINK Tx
-        when (io.ulpi_stp
-                && txcmd_packet_type === Transmit) {
+        // Low Priority: TX Reg Cmd
+        when (txcmd_packet_type === RegRead || txcmd_packet_type === RegWrite) {
             state := TxCmd
+            tx_in_progress := true.B
         }
 
-        // Priority 2: PHY Rx
-        when (io.rx_valid) {
-            next_state := RxCmd
-            state := Turnaround
-            dir1 := true.B
+        // Med Priority: PHY Rx
+        when (io.rx_active) {
+            state := RxCmd
         }
 
-        //Priority 3: TX Reg Cmd
-        when (io.ulpi_stp
-                && (txcmd_packet_type === RegRead || txcmd_packet_type === RegWrite)) {
+        // High Priority: LINK Tx
+        when (txcmd_packet_type === Transmit) {
             state := TxCmd
+            tx_in_progress := true.B
         }
     }
 
     is (RxCmd) {
         when (io.ulpi_stp) {
-            next_state := TxCmd
-            state := Turnaround
-            dir1 := true.B
+            state := TxCmd
+            tx_in_progress := true.B
         }
 
-        when (io.rx_valid) {
-            state := RxCmd
+        when (io.rx_active && io.rx_valid) {
+            state := RxData
         }
 
-        // TODO:
-        /*
-        when (rx_active) {
+        when (io.rx_active) {
             state := RxData
         } .elsewhen (io.rx_valid) {
             state := RxCmd
         } .otherwise {
             state := Idle
         }
-        */
-
+        ulpi_data_out := rxcmd_packet
     }
 
     is (TxCmd) {
         when (txcmd_packet_type1 === RegRead) {
             next_state := RegGet
             state := Turnaround
-            dir1 := true.B
         }
 
         when (txcmd_packet_type1 ===  RegWrite) {
@@ -147,12 +169,13 @@ class UlpiPHY(dataWidth: Int)
         }
 
         // Abort the transaction above
-        when (io.rx_valid) {
-            dir1 := true.B
+        when (io.rx_active) {
+            state := RxCmd
         }
 
         when (txcmd_packet_type1 === Transmit) {
             state := TxData
+            io.tx_valid := true.B
         }
 
         when (txcmd_packet_type1 === Special) {
@@ -161,18 +184,60 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxData) {
-        when (io.rx_valid) {
-            state := RxData
-        }
         when (io.ulpi_stp) {
             next_state := TxCmd
             state := Turnaround
         }
+        .elsewhen (io.rx_valid) {
+            state := RxData
+            ulpi_data_out := io.rx_data
+            io.ulpi_nxt := true.B
+        }
     }
 
     is (TxData) {
+        io.ulpi_nxt := io.tx_ready // If TX is ready, pull nxt
+
         when (io.ulpi_stp) {
             state := Idle // Potentially violating timing.
+            io.tx_eop := true.B
+            io.tx_valid := false.B 
+        }
+        .otherwise {
+            io.tx_valid := true.B
+        }
+
+    }
+
+    is (RegGet) {
+        regmap.io.en_r := true.B
+        regmap.io.addr := prev_data_addr
+        ulpi_data_out := regmap.io.dataOut
+
+        when (io.rx_active) {
+            state := RxCmd 
+        }
+        .otherwise {
+            state := TxCmd
+        }
+    }
+
+    is (RegPut) {
+        regmap.io.en_w := true.B
+        regmap.io.addr := prev_data_addr
+        regmap.io.dataIn := ulpi_data_in
+
+        /* 
+        Debugged:
+        The difference between RegGet and RegPut is that RegPut keeps dir low, so it needs a turnaround cycle.
+        RegGet keeps the dir high, so it doesn't need a turnaround.
+        */
+        when (io.rx_active) {
+            next_state := RxCmd
+            state := Turnaround
+        }
+        .otherwise {
+            state := TxCmd
         }
     }
 
