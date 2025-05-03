@@ -15,7 +15,7 @@ class UlpiRegmapIO extends Bundle {
     val dataOut = Output(UInt(8.W))
 }
 
-class UlpiRegmap()
+class UlpiRegmap(vendorID: Int, productID: Int)
     extends Module {
 
   val io = IO(new UlpiRegmapIO)
@@ -37,10 +37,8 @@ class UlpiRegmap()
   }
 
   /* Register declarations START */
-  val vendor_id_low       = RegInit(0.U(8.W))
-  val vendor_id_high      = RegInit(0.U(8.W))
-  val product_id_low      = RegInit(0.U(8.W))
-  val product_id_high     = RegInit(0.U(8.W))
+  val vendor_id           = RegInit(vendorID.U(16.W))
+  val product_id          = RegInit(productID.U(16.W))
   val function            = RegInit(0x41.U(8.W)) //01000001
   val interface           = RegInit(0x3.U(8.W)) // 0110
   val otg                 = RegInit(0.U(8.W))
@@ -56,10 +54,10 @@ class UlpiRegmap()
   
   when(io.en_r) {
     switch(io.addr) {
-      is(Address.VendorIDLow)   { io.dataOut := vendor_id_low   }
-      is(Address.VendorIDHigh)  { io.dataOut := vendor_id_high  }
-      is(Address.ProductIDLow)  { io.dataOut := product_id_low  }
-      is(Address.ProductIDHigh) { io.dataOut := product_id_high }
+      is(Address.VendorIDLow)   { io.dataOut := vendor_id(7, 0)   }
+      is(Address.VendorIDHigh)  { io.dataOut := vendor_id(15, 8)  }
+      is(Address.ProductIDLow)  { io.dataOut := product_id(7, 0)  }
+      is(Address.ProductIDHigh) { io.dataOut := product_id(15, 8) }
       
       // Function Control registers
       is(Address.FunctionControl(0)) { io.dataOut := function }
@@ -98,11 +96,6 @@ class UlpiRegmap()
   }
   .elsewhen(io.en_w) {
     switch(io.addr) {
-      is(Address.VendorIDLow)       { vendor_id_low := io.dataIn }
-      is(Address.VendorIDHigh)      { vendor_id_high := io.dataIn }
-      is(Address.ProductIDLow)      { product_id_low := io.dataIn }
-      is(Address.ProductIDHigh)     { product_id_high := io.dataIn }
-      
       // Function Control registers
       is(Address.FunctionControl(0)) { function := io.dataIn }
       is(Address.FunctionControl(1)) { function := function | io.dataIn }

@@ -5,8 +5,32 @@ import chisel3.util._
 import chisel3.util.{switch, is}
 import chisel3.experimental.Analog
 
-
-// UTM is an MMIO peripheral.
+/* These are features not implemented by other blocks,
+                   or implemented by blocks not present in the project. */
+class UlpiUnimpIO extends Bundle {
+    val xcvr_select         = Output(UInt(2.W))
+    val term_select         = Output(Bool())
+    val op_mode             = Output(UInt(2.W))
+    val ld_pullup           = Input(Bool())
+    val ld_dig              = Input(Bool())
+    val dp_pulldown         = Output(Bool())
+    val dm_pulldown         = Output(Bool())
+    val drv_vbus            = Output(Bool())
+    val chrg_vbus           = Output(Bool()) 
+    val dischrg_vbus        = Output(Bool())    
+    val a_valid             = Input(Bool())     
+    val vbus_valid          = Input(Bool())  
+    val sess_end            = Input(Bool())
+    val fs_ls_serial_mode   = Output(Bool())         
+    val tx_enable_n         = Output(Bool())     
+    val tx_se0              = Output(Bool())    
+    val rx_dp               = Input(Bool())    
+    val rx_dm               = Input(Bool())   
+    val rx_rcv              = Input(Bool())    
+    val tx_bitsuff_enable   = Output(Bool())
+    val drv_vbus_external   = Output(Bool())
+    val vbus_valid_external = Input(Bool())
+}
 
 object UlpiPHY {
     object State extends ChiselEnum {
@@ -24,7 +48,6 @@ object UlpiPHY {
         val RegRead   = Value(0x3.U)
     }
 }
-
 
 
 class UlpiPHY(dataWidth: Int)
@@ -60,9 +83,16 @@ class UlpiPHY(dataWidth: Int)
     val vbus_state = Input(UInt(2.W))
     val host_disconnect = Input(Bool())
     val ldGnd = Input(Bool())
+
+    val suspend_m = Output(Bool())
   })
 
-  val regmap = Module(new UlpiRegmap)
+  val regmap_io = IO(Flipped(new UlpiRegmapIO))
+  regmap_io <> regmap.io
+  regmap.io.clk := io.clk
+  regmap.io.rst := io.rst
+
+  val regmap = Module(new UlpiRegmap(vendorID=0, productID=0)) // vendor/device-specific
   
   /* Common circuits */
   def risingedge(x: Bool) = x && !RegNext(x)
@@ -210,9 +240,9 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RegGet) {
-        regmap.io.en_r := true.B
-        regmap.io.addr := prev_data_addr
-        ulpi_data_out := regmap.io.dataOut
+        regmap_io.en_r := true.B
+        regmap_io.addr := prev_data_addr
+        ulpi_data_out := regmap_io.dataOut
 
         when (io.rx_active) {
             state := RxCmd 
@@ -223,9 +253,9 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RegPut) {
-        regmap.io.en_w := true.B
-        regmap.io.addr := prev_data_addr
-        regmap.io.dataIn := ulpi_data_in
+        regmap_io.en_w := true.B
+        regmap_io.addr := prev_data_addr
+        regmap_io.dataIn := ulpi_data_in
 
         /* 
         Debugged:
