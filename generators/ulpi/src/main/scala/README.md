@@ -1,7 +1,11 @@
-Current problems:
+UTMI+ Ultra Low Pin-Count Interface (ULPI)
 
-1. Need bidirectional bus
+All mandatory features have been implemented.
 
-2. Need more information from TX/RX teams => ULPI supports 4-bit data on rising and falling edges
+Features:
+Synchronous Mode
+Low Power Mode
 
-3. Need information 
+OPTIONAL future work:
+FS LS Serial Mode
+CarkitMode

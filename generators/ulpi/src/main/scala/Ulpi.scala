@@ -7,7 +7,7 @@ import chisel3.experimental.Analog
 
 /* These are features not implemented by other blocks,
                    or implemented by blocks not present in the project. */
-class UlpiUnimpIO extends Bundle {
+class UlpiUnimplementedIO extends Bundle {
     val xcvr_select         = Output(UInt(2.W))
     val term_select         = Output(Bool())
     val op_mode             = Output(UInt(2.W))
@@ -34,11 +34,16 @@ class UlpiUnimpIO extends Bundle {
 
 object UlpiPHY {
     object State extends ChiselEnum {
-        val Idle, RxCmd, TxCmd, Turnaround, RxData, TxData, RegGet, RegPut = Value
+        val Idle, RxCmd, TxCmd, Turnaround, RxData, TxData, RegGet, RegPut, LowPower = Value
         // 1. Idle: Dir is low and there is no data
         // 2. RxCmd: The PHY transmits data to the LINK.
         // 3. TxCmd: The LINK transmits data to the PHY.
         // 4. Turnaround: Self-explanatory.
+        // 5. RxData: The PHY transmits data to the LINK.
+        // 6. TxData: The LINK transmits data to the PHY.
+        // 7. RegGet: The LINK reads a value from the PHY's register map.
+        // 8. RegPut: The LINK writes a value to the PHY's register map.
+        // 9. LowPower: Low Power Mode.
     }
 
     object CmdCode extends ChiselEnum {
@@ -61,7 +66,8 @@ class UlpiPHY(dataWidth: Int)
 
   val io = IO(new Bundle {
     val clk = Input(Clock()) // 60 MHz
-    val rst = Input(Reset())
+    val rst = Input(Reset()) 
+    val utm_rst = Output(Reset()) // This resets everything but the interface/registers.
 
     val ulpi_data = Analog(dataWidth.W)
     
@@ -87,13 +93,19 @@ class UlpiPHY(dataWidth: Int)
     val suspend_m = Output(Bool())
   })
 
-  val regmap_io = IO(Flipped(new UlpiRegmapIO))
-  regmap_io <> regmap.io
+  /* Defining new Clock domains */
+  //val gated_clk_en = WireInit(!regmap_info.suspend_m)
+  //val gated_clk = ClockGate(io.clk, gated_clk_en)
+  // This feature is present in a pre-release version of Chisel.
+
+  val regmap = Module(new UlpiRegmap(vendorID=0xDEADBEEF, productID=0xBEEFDEAD)) // vendor/device-specific
+  val regmap_info = IO(Flipped(new UlpiRegmapInfo()))
+  val regmap_interface = IO(Flipped(new UlpiRegmapIO()))
+  regmap_interface <> regmap.io
   regmap.io.clk := io.clk
   regmap.io.rst := io.rst
+  regmap_info <> regmap.info
 
-  val regmap = Module(new UlpiRegmap(vendorID=0, productID=0)) // vendor/device-specific
-  
   /* Common circuits */
   def risingedge(x: Bool) = x && !RegNext(x)
 
@@ -122,9 +134,10 @@ class UlpiPHY(dataWidth: Int)
   // By default the LINK is driving data.
   val ulpi_dir_w = Wire(Bool())
   val tx_in_progress = RegInit(false.B)
+  val low_power_active = WireInit(regmap_info.suspend_m)
 
   ulpi_dir_w := risingedge(io.rx_active) && !tx_in_progress // TODO
-  io.ulpi_dir := ulpi_dir_w
+  io.ulpi_dir := ulpi_dir_w || low_power_active
 
   // Turnaround latch.
   val turnaround = Wire(Bool())
@@ -146,7 +159,17 @@ class UlpiPHY(dataWidth: Int)
   rxcmd_packet(1) := io.rx_linestate(1)
   rxcmd_packet(0) := io.rx_linestate(0)
 
-
+  /* Low Power Mode Implementation */
+  val (low_power_counter, low_power_wrap) = Counter(r=0 until 6 by 1, enable=low_power_active && io.ulpi_stp, reset=(!io.ulpi_stp))
+  val low_power_message = Wire(UInt(4.W))
+  low_power_message(1, 0) := io.rx_linestate
+  low_power_message(2)    := false.B
+  low_power_message(3)    :=   (regmap_info.host_disconnect_rise
+                              || regmap_info.vbus_valid_rise     
+                              || regmap_info.sess_valid_rise     
+                              || regmap_info.sess_end_rise       
+                              || regmap_info.ld_gnd_rise    
+                               )
   /* FSM START */
   switch (state) {
     is (Idle) {
@@ -165,6 +188,10 @@ class UlpiPHY(dataWidth: Int)
         when (txcmd_packet_type === Transmit) {
             state := TxCmd
             tx_in_progress := true.B
+        }
+
+        when (low_power_active) {
+            state := LowPower
         }
     }
 
@@ -186,6 +213,10 @@ class UlpiPHY(dataWidth: Int)
             state := Idle
         }
         ulpi_data_out := rxcmd_packet
+
+        when (low_power_active) {
+            state := LowPower
+        }
     }
 
     is (TxCmd) {
@@ -210,6 +241,10 @@ class UlpiPHY(dataWidth: Int)
 
         when (txcmd_packet_type1 === Special) {
             state := Idle
+        }
+
+        when (low_power_active) {
+            state := LowPower
         }
     }
 
@@ -236,13 +271,12 @@ class UlpiPHY(dataWidth: Int)
         .otherwise {
             io.tx_valid := true.B
         }
-
     }
 
     is (RegGet) {
-        regmap_io.en_r := true.B
-        regmap_io.addr := prev_data_addr
-        ulpi_data_out := regmap_io.dataOut
+        regmap_interface.en_r := true.B
+        regmap_interface.addr := prev_data_addr
+        ulpi_data_out := regmap_interface.dataOut
 
         when (io.rx_active) {
             state := RxCmd 
@@ -253,9 +287,9 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RegPut) {
-        regmap_io.en_w := true.B
-        regmap_io.addr := prev_data_addr
-        regmap_io.dataIn := ulpi_data_in
+        regmap_interface.en_w := true.B
+        regmap_interface.addr := prev_data_addr
+        regmap_interface.dataIn := ulpi_data_in
 
         /* 
         Debugged:
@@ -274,7 +308,16 @@ class UlpiPHY(dataWidth: Int)
     is (Turnaround) {
         state := next_state
     }
+
+    is (LowPower) {
+        io.ulpi_data := low_power_message
+        when (low_power_counter === 5.U) {
+            state := Idle
+            regmap_interface.rst_suspend := true.B
+        }
+    }
   }
+
 }
 
 

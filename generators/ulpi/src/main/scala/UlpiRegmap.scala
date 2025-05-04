@@ -7,6 +7,7 @@ import chisel3.util.{switch, is}
 class UlpiRegmapIO extends Bundle {
     val clk = Input(Clock()) // 60 MHz
     val rst = Input(Reset())
+    val rst_suspend = Input(Bool())
 
     val en_r = Input(Bool()) // Read
     val en_w = Input(Bool()) // Write (write, set, clear)
@@ -15,10 +16,47 @@ class UlpiRegmapIO extends Bundle {
     val dataOut = Output(UInt(8.W))
 }
 
+class UlpiRegmapInfo extends Bundle {
+  val xcvr_select  = Output(UInt(2.W))
+  val term_select  = Output(Bool())
+  val op_mode      = Output(UInt(2.W))
+  val utm_reset    = Output(Reset())
+  val suspend_m    = Output(Bool())
+  val ld_pullup    = Output(Bool())
+  val dp_pulldown  = Output(Bool())
+  val dm_pulldown  = Output(Bool())
+  val dischrg_vbus = Output(Bool())
+  val chrg_vbus    = Output(Bool())
+  val drv_vbus     = Output(Bool())
+  val drv_vbus_external = Output(Bool())
+  // UseExternalVbusIndicator is optional.
+  /* Rise */
+  val host_disconnect_rise = Output(Bool())
+  val vbus_valid_rise      = Output(Bool())
+  val sess_valid_rise      = Output(Bool())
+  val sess_end_rise        = Output(Bool())
+  val ld_gnd_rise          = Output(Bool())
+
+  /* Fall */
+  val host_disconnect_fall = Output(Bool())
+  val vbus_valid_fall      = Output(Bool())
+  val sess_valid_fall      = Output(Bool())
+  val sess_end_fall        = Output(Bool()) 
+  val ld_gnd_fall          = Output(Bool())
+
+  /* Regular thing */
+  val host_disconnect      = Output(Bool())
+  val vbus_valid           = Output(Bool())
+  val sess_valid           = Output(Bool())
+  val sess_end             = Output(Bool())
+  val ld_gnd               = Output(Bool())
+}
+
 class UlpiRegmap(vendorID: Int, productID: Int)
     extends Module {
 
   val io = IO(new UlpiRegmapIO)
+  val info = IO(new UlpiRegmapInfo)
 
   object Address {
     val VendorIDLow       = 0x00.U(16.W)
@@ -51,6 +89,39 @@ class UlpiRegmap(vendorID: Int, productID: Int)
   val reserved            = RegInit(0.U(8.W))
   val vendor              = RegInit(0.U(8.W))
   val scratch_extended    = RegInit(0.U(8.W))
+
+  info.xcvr_select  := function(1, 0)
+  info.term_select  := function(2)
+  info.op_mode      := function(4, 3)
+  info.utm_reset    := function(5)
+  info.suspend_m    := function(6)
+
+  info.ld_pullup    := otg(0)
+  info.dp_pulldown  := otg(1)
+  info.dm_pulldown  := otg(2)
+  info.dischrg_vbus := otg(3)
+  info.chrg_vbus    := otg(4)
+  info.drv_vbus     := otg(5)
+  info.drv_vbus_external := otg(6)
+  // ExternalVbusIndicator is optional.
+
+  info.host_disconnect_rise := intr_enable_rising(0)
+  info.vbus_valid_rise      := intr_enable_rising(1)
+  info.sess_valid_rise      := intr_enable_rising(2)
+  info.sess_end_rise        := intr_enable_rising(3)
+  info.ld_gnd_rise          := intr_enable_rising(4)
+
+  info.host_disconnect_fall := intr_enable_falling(0)
+  info.vbus_valid_fall      := intr_enable_falling(1)
+  info.sess_valid_fall      := intr_enable_falling(2)
+  info.sess_end_fall        := intr_enable_falling(3) 
+  info.ld_gnd_fall          := intr_enable_falling(4)
+
+  info.host_disconnect      := intr_status(0)
+  info.vbus_valid           := intr_status(1)
+  info.sess_valid           := intr_status(2)
+  info.sess_end             := intr_status(3)
+  info.ld_gnd               := intr_status(4)   
   
   when(io.en_r) {
     switch(io.addr) {
@@ -126,5 +197,7 @@ class UlpiRegmap(vendorID: Int, productID: Int)
       is(Address.ScratchRegister(1)) { scratch := scratch | io.dataIn }
       is(Address.ScratchRegister(2)) { scratch := 0.U }
     }
+  }.elsewhen(io.rst_suspend) {
+    function(6) := true.B
   }
 }
