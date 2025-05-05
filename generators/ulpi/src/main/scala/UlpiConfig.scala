@@ -45,45 +45,48 @@ trait UtmTop extends HasRegMap {
   val io: UtmTopIO
   val reset: Reset
 
-  val utmReset = Wire(Reset());
   val stp_pulse = RegInit(false.B)
 
-  val utm = withReset(utmReset) {
-    Module(new UlpiPHY(dataWidth))
-  }
+  val utm = Module(new UlpiTop(dataWidth))
 
   val bus = Module(new TristateBusBlackBox(dataWidth))
-  val ulpi = IO(Flipped(new UlpiIO(dataWidth)))
-  
-  ulpi.data <> bus.io
+  val ulpi_dir = Wire(Bool())
+  val ulpi_stp = Wire(Bool())
+  val ulpi_nxt = Wire(Bool())
+  val bus_data_in = Wire(UInt(dataWidth.W))
+  val bus_data_out = Wire(UInt(dataWidth.W))
 
-  bus.io.bus <> ulpi.data.bus
-  utm.io.rst := utmReset
+  bus.io.bus <> utm.io.data
+  bus.io.oe := !ulpi_dir
+  bus.io.data_out := bus_data_out
+  bus_data_in := bus.io.data_in
+  utm.io.rst := reset.asBool
 
-  ulpi.clk := utm.io.ulpi.clk
-  ulpi.dir := utm.io.ulpi.dir
-  utm.io.ulpi.stp := ulpi.stp
-  ulpi.nxt := utm.io.ulpi.nxt
-  
-  bus.io.oe := !ulpi.dir
+  ulpi_dir := utm.io.dir
+  utm.io.stp := ulpi_stp
+  ulpi_nxt := utm.io.nxt
 
   regmap(
     0x00 -> Seq(
-      RegField.w(1, ulpi.stp)
+      RegField.w(1, ulpi_stp)
     ),
     0x04 -> Seq(
-      RegField.r(8, bus.io.data_in)
+      RegField.r(8, bus_data_in)
     ),
     0x08 -> Seq(
-      RegField.w(8, bus.io.data_out)
+      RegField.w(8, bus_data_out)
     ),
     0x0C-> Seq(
-      RegField.r(1, ulpi.dir)
+      RegField.r(1, ulpi_dir)
     ),
     0x10 -> Seq(
-      RegField.r(1, ulpi.nxt)
+      RegField.r(1, ulpi_nxt)
     ),
   )
+  
+  bus_data_out := DontCare
+  ulpi_stp     := DontCare
+
 }
 
 class UtmTL(params: UtmParams, beatBytes: Int)(implicit p: Parameters)

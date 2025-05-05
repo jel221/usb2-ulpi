@@ -8,7 +8,7 @@ class TristateBusIO(dataWidth: Int) extends Bundle {
   val oe        = Input(Bool())
   val data_out  = Input(UInt(dataWidth.W))
   val data_in   = Output(UInt(dataWidth.W))
-  val bus       = Output(UInt(dataWidth.W))// FIXME Analog(dataWidth.W)
+  val bus       = Analog(dataWidth.W)
 }
 
 class TristateBusBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {

@@ -3,19 +3,7 @@ package utm
 import chisel3._
 import chisel3.util._
 import chisel3.util.{switch, is}
-import chisel3.experimental.Analog
 
-class UlpiIO(dataWidth: Int) extends Bundle {
-    val clk = Output(Clock()) // This is the interface clock.
-    
-    val dir = Output(Bool())
-    val stp = Input(Bool())
-    val nxt = Output(Bool())
-
-    /* Need a blackbox to have Verilog's inout for the bidirectional bus.
-       You can have Analog types in Chisel, but you can only connect them with other Analog types. */
-    val data = Flipped(new TristateBusIO(dataWidth))
-}
 
 object UlpiPHY {
     object State extends ChiselEnum {
@@ -50,7 +38,17 @@ class UlpiPHY(dataWidth: Int)
 
 
   val io = IO(new Bundle {
-    val ulpi = new UlpiIO(dataWidth)
+    val clk = Output(Clock()) // This is the interface clock.
+    
+    val dir = Output(Bool())
+    val stp = Input(Bool())
+    val nxt = Output(Bool())
+
+    /* Need a blackbox to have Verilog's inout for the bidirectional bus.
+       You can have Analog types in Chisel, but you can only connect them with other Analog types. */
+    val oe = Output(Bool())
+    val data_out = Output(UInt(dataWidth.W))
+    val data_in = Input(UInt(dataWidth.W))
 
     //val clk = Input(Clock()) // 60 MHz
     val rst = Input(Bool())
@@ -118,16 +116,16 @@ class UlpiPHY(dataWidth: Int)
   val clk_gate = Module(new ClockGateBlackBox)
   clk_gate.io.clk := clock // io.clk // FIXME
   clk_gate.io.enable := low_power_active
-  io.ulpi.clk := clk_gate.io.gclk
+  io.clk := clk_gate.io.gclk
 
   /* Common circuits */
   def risingEdge(x: Bool) = x && !RegNext(x)
 
   val ulpi_data_in  = WireInit(0.U(dataWidth.W))
   val ulpi_data_out = WireInit(0.U(dataWidth.W))
-  ulpi_data_in          := io.ulpi.data.data_in
-  io.ulpi.data.data_out := ulpi_data_out
-  io.ulpi.data.oe       := io.ulpi.nxt // These are the same thing.
+  ulpi_data_in          := io.data_in
+  io.data_out := ulpi_data_out
+  io.oe       := io.nxt // These are the same thing.
   
   val state = RegInit(Idle)
   val next_state = RegInit(Idle) // Used for turnaround.
@@ -136,11 +134,11 @@ class UlpiPHY(dataWidth: Int)
   val data_addr1 = RegNext(data_addr)
   data_addr1 := data_addr(5, 0)
 
-  io.tx_eop := (state === TxData && io.ulpi.stp)
+  io.tx_eop := (state === TxData && io.stp)
 
   // By default the LINK is driving data.
   ulpi_dir_w := (risingEdge(io.rx_active) && !tx_in_progress) || (state === Turnaround)
-  io.ulpi.dir := ulpi_dir_w || low_power_active
+  io.dir := ulpi_dir_w || low_power_active
 
   val txcmd_packet_type  = CmdCode(ulpi_data_in(7, 6))
   val txcmd_packet_type1 = RegNext(txcmd_packet_type)
@@ -160,7 +158,7 @@ class UlpiPHY(dataWidth: Int)
   rxcmd_packet(0) := io.rx_linestate(0)
 
   /* Low Power Mode Implementation */
-  val (low_power_counter, low_power_wrap) = Counter(r=0 until 6 by 1, enable=low_power_active && io.ulpi.stp, reset=(!io.ulpi.stp))
+  val (low_power_counter, low_power_wrap) = Counter(r=0 until 6 by 1, enable=low_power_active && io.stp, reset=(!io.stp))
   val low_power_message = Wire(Vec(8, Bool()))
   low_power_message(0) := io.rx_linestate(0)
   low_power_message(1) := io.rx_linestate(1)
@@ -191,7 +189,7 @@ class UlpiPHY(dataWidth: Int)
 
         // High Priority: LINK Tx
         // The LINK doesn't need to do this, but it is also a defined behavior.
-        when (io.ulpi.stp) {
+        when (io.stp) {
             state := TxCmd
         }
 
@@ -201,7 +199,7 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxCmd) {
-        when (io.ulpi.stp) {
+        when (io.stp) {
             state := TxCmd
             tx_in_progress := true.B
         }
@@ -265,7 +263,7 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxData) {
-        when (io.ulpi.stp) {
+        when (io.stp) {
             next_state := TxCmd
             state := Turnaround
         }
@@ -286,10 +284,10 @@ class UlpiPHY(dataWidth: Int)
     is (TxData) {
         // If TX is ready, pull nxt
         ulpi_nxt_w := io.tx_ready || (data_addr1 === 0.U)  // Bug fix: nxt must be high in the cycle immediately following a NOPID TX CMD.
-        tx_valid_w := !io.ulpi.stp && (data_addr1 =/= 0.U) // Bug fix: Must not transmit a NOPID's PID.
+        tx_valid_w := !io.stp && (data_addr1 =/= 0.U) // Bug fix: Must not transmit a NOPID's PID.
         tx_in_progress := true.B
         
-        when (io.ulpi.stp) {
+        when (io.stp) {
             state := Idle
             io.tx_eop := true.B
         }
@@ -340,7 +338,7 @@ class UlpiPHY(dataWidth: Int)
 
 
   io.tx_valid := tx_valid_w
-  io.ulpi.nxt := ulpi_nxt_w
+  io.nxt := ulpi_nxt_w
   io.tx_data := tx_data_w
 
   /* Signals for features not implemented by other blocks,
