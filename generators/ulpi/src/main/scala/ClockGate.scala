@@ -13,5 +13,5 @@ class ClockGateIO extends Bundle {
 class ClockGate extends BlackBox with HasBlackBoxResource {
   val io = IO(new ClockGateIO)
 
-  addResource("/vsrc/Cgate.v")
+  addResource("/vsrc/ClockGate.v")
 }

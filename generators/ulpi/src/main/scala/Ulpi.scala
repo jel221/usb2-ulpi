@@ -343,20 +343,20 @@ class UlpiPHY(dataWidth: Int)
 
   /* Signals for features not implemented by other blocks,
                            or implemented by blocks not present in the project. */
-  val _unimp_io = IO(new UlpiUnimplementedIO)
-  
-  _unimp_io.xcvr_select       := regmap.info.xcvr_select     
-  _unimp_io.term_select       := regmap.info.term_select
-  _unimp_io.dp_pulldown       := regmap.info.dp_pulldown 
-  _unimp_io.dm_pulldown       := regmap.info.dm_pulldown 
-  _unimp_io.drv_vbus          := regmap.info.drv_vbus    
-  _unimp_io.chrg_vbus         := regmap.info.chrg_vbus   
-  _unimp_io.dischrg_vbus      := regmap.info.dischrg_vbus
-  _unimp_io.fs_ls_serial_mode := DontCare
-  _unimp_io.tx_enable_n       := DontCare
-  _unimp_io.tx_se0            := DontCare
-  _unimp_io.tx_bitsuff_enable := DontCare
-  _unimp_io.drv_vbus_external := regmap.info.drv_vbus_external
+  //val _unimp_io = IO(new UlpiUnimplementedIO)
+  //
+  //_unimp_io.xcvr_select       := regmap.info.xcvr_select     
+  //_unimp_io.term_select       := regmap.info.term_select
+  //_unimp_io.dp_pulldown       := regmap.info.dp_pulldown 
+  //_unimp_io.dm_pulldown       := regmap.info.dm_pulldown 
+  //_unimp_io.drv_vbus          := regmap.info.drv_vbus    
+  //_unimp_io.chrg_vbus         := regmap.info.chrg_vbus   
+  //_unimp_io.dischrg_vbus      := regmap.info.dischrg_vbus
+  //_unimp_io.fs_ls_serial_mode := DontCare
+  //_unimp_io.tx_enable_n       := DontCare
+  //_unimp_io.tx_se0            := DontCare
+  //_unimp_io.tx_bitsuff_enable := DontCare
+  //_unimp_io.drv_vbus_external := regmap.info.drv_vbus_external
 
   io.DEBUG := state
 }

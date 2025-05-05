@@ -1,4 +1,4 @@
-module Cgate (
+module ClockGate (
     input  clk,    
     input  enable,
     output gclk
