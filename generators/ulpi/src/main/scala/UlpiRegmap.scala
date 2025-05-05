@@ -80,14 +80,14 @@ class UlpiRegmap(vendorID: Int, productID: Int)
   intr_control.io.ld_dig_fall          := intr_enable_falling(4)
 
 
-  val host_disconnect_latch = Module(new DLatchBlackBox)
-  val vbus_valid_latch      = Module(new DLatchBlackBox)
-  val sess_valid_latch      = Module(new DLatchBlackBox)
-  val sess_end_latch        = Module(new DLatchBlackBox)
-  val ld_dig_latch          = Module(new DLatchBlackBox)
-  val reserved_0_latch      = Module(new DLatchBlackBox)
-  val reserved_1_latch      = Module(new DLatchBlackBox)
-  val reserved_2_latch      = Module(new DLatchBlackBox)
+  val host_disconnect_latch = Module(new DLatch)
+  val vbus_valid_latch      = Module(new DLatch)
+  val sess_valid_latch      = Module(new DLatch)
+  val sess_end_latch        = Module(new DLatch)
+  val ld_dig_latch          = Module(new DLatch)
+  val reserved_0_latch      = Module(new DLatch)
+  val reserved_1_latch      = Module(new DLatch)
+  val reserved_2_latch      = Module(new DLatch)
 
 
   val latches = Seq(

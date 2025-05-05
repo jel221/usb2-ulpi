@@ -49,7 +49,7 @@ trait UtmTop extends HasRegMap {
 
   val utm = Module(new UlpiTop(dataWidth))
 
-  val bus = Module(new TristateBusBlackBox(dataWidth))
+  val bus = Module(new TristateBus(dataWidth))
   val ulpi_dir = Wire(Bool())
   val ulpi_stp = Wire(Bool())
   val ulpi_nxt = Wire(Bool())

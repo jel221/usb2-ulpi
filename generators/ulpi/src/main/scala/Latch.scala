@@ -10,7 +10,7 @@ class DLatchIO extends Bundle {
   val q  = Output(Bool())
 }
 
-class DLatchBlackBox extends BlackBox with HasBlackBoxResource {
+class DLatch extends BlackBox with HasBlackBoxResource {
   val io = IO(new DLatchIO)
 
   addResource("/vsrc//DLatch.v")

@@ -113,7 +113,7 @@ class UlpiPHY(dataWidth: Int)
   val low_power_active = WireInit(!regmap.info.suspend_m)
 
   /* Low Power mode clock */
-  val clk_gate = Module(new ClockGateBlackBox)
+  val clk_gate = Module(new ClockGate)
   clk_gate.io.clk := clock // io.clk // FIXME
   clk_gate.io.enable := low_power_active
   io.clk := clk_gate.io.gclk

@@ -22,7 +22,7 @@ class UlpiTop(dataWidth: Int)
 
   val ulpi_phy = Module(new UlpiPHY(dataWidth))
 
-  val bus_module = Module(new TristateBusBlackBox(dataWidth))
+  val bus_module = Module(new TristateBus(dataWidth))
   bus_module.io.oe := ulpi_phy.io.oe
   bus_module.io.data_out := ulpi_phy.io.data_out
   ulpi_phy.io.data_in := bus_module.io.data_in
@@ -34,4 +34,17 @@ class UlpiTop(dataWidth: Int)
   io.dir := ulpi_phy.io.dir
   ulpi_phy.io.stp := io.stp
   io.nxt := ulpi_phy.io.nxt
+
+  ulpi_phy.io.host_disconnect := DontCare
+  ulpi_phy.io.tx_ready        := DontCare
+  ulpi_phy.io.rx_valid        := DontCare
+  ulpi_phy.io.rx_data         := DontCare
+  ulpi_phy.io.rx_active       := DontCare
+  ulpi_phy.io.rx_error        := DontCare
+  ulpi_phy.io.rx_linestate    := DontCare
+  ulpi_phy.io.host_disconnect := DontCare
+  ulpi_phy.io.vbus_valid      := DontCare
+  ulpi_phy.io.sess_end        := DontCare
+  ulpi_phy.io.a_valid         := DontCare
+  ulpi_phy.io.ld_dig          := DontCare
 }

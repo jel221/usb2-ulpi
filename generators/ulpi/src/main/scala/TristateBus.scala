@@ -11,7 +11,7 @@ class TristateBusIO(dataWidth: Int) extends Bundle {
   val bus       = Analog(dataWidth.W)
 }
 
-class TristateBusBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
+class TristateBus(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
   val io = IO(new TristateBusIO(dataWidth))
 
   addResource("/vsrc/TristateBus.v")
