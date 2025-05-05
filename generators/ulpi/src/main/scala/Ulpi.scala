@@ -106,7 +106,6 @@ class UlpiPHY(dataWidth: Int)
   io.utm_rst := regmap.info.utm_reset
   io.suspend_m := regmap.info.suspend_m
 
-
   /* Common signals. */
   val ulpi_dir_w = Wire(Bool())
   val tx_in_progress = WireInit(false.B)
@@ -237,9 +236,14 @@ class UlpiPHY(dataWidth: Int)
             state := RegPut
         }
 
+        when (txcmd_packet_type === Special) {
+            state := Idle
+        }
+        
         // Abort the transaction above
         when (io.rx_active) {
-            state := RxCmd
+            next_state := RxCmd
+            state := Turnaround
         }
 
         when (txcmd_packet_type === Transmit && data_addr === 0.U) { 
@@ -253,9 +257,6 @@ class UlpiPHY(dataWidth: Int)
             tx_in_progress := true.B
             tx_data_w := ulpi_data_in
             state := TxData
-        }
-        .elsewhen (txcmd_packet_type === Special) {
-            state := Idle
         }
 
         when (low_power_active) {
@@ -337,13 +338,27 @@ class UlpiPHY(dataWidth: Int)
     }
   }
 
-  /* Signals for features not implemented by other blocks,
-                           or implemented by blocks not present in the project. */
-  //val unimp_io = IO(new UlpiUnimplementedIO)
 
   io.tx_valid := tx_valid_w
   io.ulpi.nxt := ulpi_nxt_w
   io.tx_data := tx_data_w
+
+  /* Signals for features not implemented by other blocks,
+                           or implemented by blocks not present in the project. */
+  val _unimp_io = IO(new UlpiUnimplementedIO)
+  
+  _unimp_io.xcvr_select       := regmap.info.xcvr_select     
+  _unimp_io.term_select       := regmap.info.term_select
+  _unimp_io.dp_pulldown       := regmap.info.dp_pulldown 
+  _unimp_io.dm_pulldown       := regmap.info.dm_pulldown 
+  _unimp_io.drv_vbus          := regmap.info.drv_vbus    
+  _unimp_io.chrg_vbus         := regmap.info.chrg_vbus   
+  _unimp_io.dischrg_vbus      := regmap.info.dischrg_vbus
+  _unimp_io.fs_ls_serial_mode := DontCare
+  _unimp_io.tx_enable_n       := DontCare
+  _unimp_io.tx_se0            := DontCare
+  _unimp_io.tx_bitsuff_enable := DontCare
+  _unimp_io.drv_vbus_external := regmap.info.drv_vbus_external
 
   io.DEBUG := state
 }
