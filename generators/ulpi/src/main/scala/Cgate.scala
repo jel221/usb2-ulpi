@@ -10,9 +10,8 @@ class ClockGateIO extends Bundle {
   val gclk = Output(Clock())
 }
 
-class ClockGateBlackBox extends BlackBox with HasBlackBoxPath {
+class ClockGateBlackBox extends BlackBox with HasBlackBoxResource {
   val io = IO(new ClockGateIO)
 
-  // Set the path to the Verilog source file
-  addPath("src/main/resources/Cgate.v")
+  addResource("/vsrc/Cgate.v")
 }

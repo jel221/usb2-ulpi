@@ -35,15 +35,17 @@ class UlpiUnimplementedIO extends Bundle {
     val tx_enable_n         = Output(Bool())     
     val tx_se0              = Output(Bool())   
 
+    // Not supported in ULPI. See Section 3.8.5.6 in ULPI specifications 1.1
     val tx_bitsuff_enable   = Output(Bool())
+
     val drv_vbus_external   = Output(Bool())
 
     val ld_pullup           = Input(Bool())
-    val ld_gnd              = Input(Bool())   
  
     val rx_dp               = Input(Bool())    
     val rx_dm               = Input(Bool())   
     val rx_rcv              = Input(Bool())    
 
-    val vbus_valid_external = Input(Bool())
+    // UseExternalVbusIndicator is optional. See Section 3.8.7.3
+    // val vbus_valid_external = Input(Bool())
 }

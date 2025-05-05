@@ -6,7 +6,7 @@ import chisel3.util.{switch, is}
 
 class UlpiRegmapIO extends Bundle {
     val clk = Input(Clock()) // 60 MHz
-    val rst = Input(Reset())
+    val rst = Input(Bool())
     val rst_suspend = Input(Bool())
     val interrupt = Output(Bool())
 
@@ -15,12 +15,12 @@ class UlpiRegmapIO extends Bundle {
     val addr = Input(UInt(16.W))
     val dataIn = Input(UInt(8.W))
     val dataOut = Output(UInt(8.W))
-
+    
     val host_disconnect = Input(Bool())
     val vbus_valid      = Input(Bool())
     val sess_valid      = Input(Bool())
     val sess_end        = Input(Bool())
-    val ld_gnd          = Input(Bool())
+    val ld_dig          = Input(Bool())
 }
 
 class UlpiRegmap(vendorID: Int, productID: Int)
@@ -58,19 +58,47 @@ class UlpiRegmap(vendorID: Int, productID: Int)
   val reserved            = RegInit(0.U(8.W))
   val vendor              = RegInit(0.U(8.W))
   val scratch_extended    = RegInit(0.U(8.W))
-  
+
+  /* USB Interrupt control. */
+  val intr_control    = Module(new USBInterruptControl())
+  intr_control.io.clk := io.clk
+  intr_control.io.rst := io.rst
+  intr_control.io.host_disconnect := io.host_disconnect
+  intr_control.io.vbus_valid      := io.vbus_valid
+  intr_control.io.sess_valid      := io.sess_valid
+  intr_control.io.sess_end        := io.sess_end  
+  intr_control.io.ld_dig          := io.ld_dig
+  intr_control.io.host_disconnect_rise := intr_enable_rising(0)
+  intr_control.io.vbus_valid_rise      := intr_enable_rising(1)
+  intr_control.io.sess_valid_rise      := intr_enable_rising(2)
+  intr_control.io.sess_end_rise        := intr_enable_rising(3)
+  intr_control.io.ld_dig_rise          := intr_enable_rising(4)
+  intr_control.io.host_disconnect_fall := intr_enable_falling(0)
+  intr_control.io.vbus_valid_fall      := intr_enable_falling(1)
+  intr_control.io.sess_valid_fall      := intr_enable_falling(2)
+  intr_control.io.sess_end_fall        := intr_enable_falling(3)
+  intr_control.io.ld_dig_fall          := intr_enable_falling(4)
+
+
   val host_disconnect_latch = Module(new DLatchBlackBox)
   val vbus_valid_latch      = Module(new DLatchBlackBox)
   val sess_valid_latch      = Module(new DLatchBlackBox)
   val sess_end_latch        = Module(new DLatchBlackBox)
-  val ld_gnd_latch          = Module(new DLatchBlackBox)
+  val ld_dig_latch          = Module(new DLatchBlackBox)
+  val reserved_0_latch      = Module(new DLatchBlackBox)
+  val reserved_1_latch      = Module(new DLatchBlackBox)
+  val reserved_2_latch      = Module(new DLatchBlackBox)
+
 
   val latches = Seq(
     host_disconnect_latch,
     vbus_valid_latch,
     sess_valid_latch,
     sess_end_latch,
-    ld_gnd_latch
+    ld_dig_latch,
+    reserved_0_latch,
+    reserved_1_latch,
+    reserved_2_latch
   )
 
   val dInputs = Seq(
@@ -78,7 +106,10 @@ class UlpiRegmap(vendorID: Int, productID: Int)
     io.vbus_valid,
     io.sess_valid,
     io.sess_end,
-    io.ld_gnd         
+    io.ld_dig,
+    0.U,
+    0.U,
+    0.U         
   )
 
   val intr_event = Seq(
@@ -86,11 +117,14 @@ class UlpiRegmap(vendorID: Int, productID: Int)
     intr_control.io.vbus_valid_rise_intr      || intr_control.io.vbus_valid_fall_intr,
     intr_control.io.sess_valid_rise_intr      || intr_control.io.sess_valid_fall_intr,    
     intr_control.io.sess_end_rise_intr        || intr_control.io.sess_end_fall_intr,       
-    intr_control.io.ld_gnd_rise_intr          || intr_control.io.ld_gnd_fall_intr              
+    intr_control.io.ld_dig_rise_intr          || intr_control.io.ld_dig_fall_intr,
+    0.U,
+    0.U,
+    0.U              
   )
 
   for ((latch, dVal) <- latches zip dInputs) {
-    when (io.rst.asBool) {
+    when (io.rst) {
         latch.io.d := 0.U
     }
     .otherwise {
@@ -103,10 +137,6 @@ class UlpiRegmap(vendorID: Int, productID: Int)
   }
 
   val intr_latch: Vec[Bool] = VecInit(latches.map(_.io.q))
-
-  /* USB Interrupt control. */
-  val intr_control    = Module(new USBInterruptControl)
-  io <> intr_control.io
 
   info.xcvr_select  := function(1, 0)
   info.term_select  := function(2)
@@ -123,46 +153,52 @@ class UlpiRegmap(vendorID: Int, productID: Int)
   info.drv_vbus_external := otg(6)
   // ExternalVbusIndicator is optional.
   
+  val high_bits_mask = 0.U(3.W)
+
+  val data_out_r = Reg(UInt(8.W))
+  val data_out_r1 = RegNext(data_out_r)
+  io.dataOut := data_out_r1
+
   when(io.en_r) {
     switch(io.addr) {
-      is(Address.VendorIDLow)   { io.dataOut := vendor_id(7, 0)   }
-      is(Address.VendorIDHigh)  { io.dataOut := vendor_id(15, 8)  }
-      is(Address.ProductIDLow)  { io.dataOut := product_id(7, 0)  }
-      is(Address.ProductIDHigh) { io.dataOut := product_id(15, 8) }
+      is(Address.VendorIDLow)   { data_out_r := vendor_id(7, 0)   }
+      is(Address.VendorIDHigh)  { data_out_r := vendor_id(15, 8)  }
+      is(Address.ProductIDLow)  { data_out_r := product_id(7, 0)  }
+      is(Address.ProductIDHigh) { data_out_r := product_id(15, 8) }
       
       // Function Control registers
-      is(Address.FunctionControl(0)) { io.dataOut := function }
-      is(Address.FunctionControl(1)) { io.dataOut := function }
-      is(Address.FunctionControl(2)) { io.dataOut := function }
+      is(Address.FunctionControl(0)) { data_out_r := function }
+      is(Address.FunctionControl(1)) { data_out_r := function }
+      is(Address.FunctionControl(2)) { data_out_r := function }
       
       // Interface Control registers
-      is(Address.InterfaceControl(0)) { io.dataOut := interface }
-      is(Address.InterfaceControl(1)) { io.dataOut := interface }
-      is(Address.InterfaceControl(2)) { io.dataOut := interface }
+      is(Address.InterfaceControl(0)) { data_out_r := interface }
+      is(Address.InterfaceControl(1)) { data_out_r := interface }
+      is(Address.InterfaceControl(2)) { data_out_r := interface }
       
       // OTG Control registers
-      is(Address.OTGControl(0)) { io.dataOut := otg }
-      is(Address.OTGControl(1)) { io.dataOut := otg }
-      is(Address.OTGControl(2)) { io.dataOut := otg }
+      is(Address.OTGControl(0)) { data_out_r := otg }
+      is(Address.OTGControl(1)) { data_out_r := otg }
+      is(Address.OTGControl(2)) { data_out_r := otg }
       
       // USB Interrupt Enable Rising registers
-      is(Address.USBIntEnRising(0)) { io.dataOut := intr_enable_rising }
-      is(Address.USBIntEnRising(1)) { io.dataOut := intr_enable_rising }
-      is(Address.USBIntEnRising(2)) { io.dataOut := intr_enable_rising }
+      is(Address.USBIntEnRising(0)) { data_out_r := intr_enable_rising }
+      is(Address.USBIntEnRising(1)) { data_out_r := intr_enable_rising }
+      is(Address.USBIntEnRising(2)) { data_out_r := intr_enable_rising }
       
       // USB Interrupt Enable Falling registers
-      is(Address.USBIntEnFalling(0)) { io.dataOut := intr_enable_falling }
-      is(Address.USBIntEnFalling(1)) { io.dataOut := intr_enable_falling }
-      is(Address.USBIntEnFalling(2)) { io.dataOut := intr_enable_falling }
+      is(Address.USBIntEnFalling(0)) { data_out_r := intr_enable_falling }
+      is(Address.USBIntEnFalling(1)) { data_out_r := intr_enable_falling }
+      is(Address.USBIntEnFalling(2)) { data_out_r := intr_enable_falling }
       
-      is(Address.USBIntStatus) { io.dataOut := Cat(high_bits_mask, io.ld_gnd, io.sess_end, io.vbus_valid, io.host_disconnect) }
-      is(Address.USBIntLatch)  { io.dataOut := intr_latch }
-      is(Address.Debug)        { io.dataOut := debug }
+      is(Address.USBIntStatus) { data_out_r := Cat(high_bits_mask, io.ld_dig, io.sess_end, io.vbus_valid, io.host_disconnect) }
+      is(Address.USBIntLatch)  { data_out_r := intr_latch.asUInt }
+      is(Address.Debug)        { data_out_r := debug }
       
       // Scratch registers
-      is(Address.ScratchRegister(0)) { io.dataOut := scratch }
-      is(Address.ScratchRegister(1)) { io.dataOut := scratch }
-      is(Address.ScratchRegister(2)) { io.dataOut := scratch }
+      is(Address.ScratchRegister(0)) { data_out_r := scratch }
+      is(Address.ScratchRegister(1)) { data_out_r := scratch }
+      is(Address.ScratchRegister(2)) { data_out_r := scratch }
     }
   }
   .elsewhen(io.en_w) {
@@ -198,8 +234,8 @@ class UlpiRegmap(vendorID: Int, productID: Int)
       is(Address.ScratchRegister(2)) { scratch := 0.U }
     }
   }.elsewhen(io.rst_suspend) {
-    function(6) := true.B // Reset SuspendM.
+    function := function | "b01000000".U  // Reset SuspendM.
   }
 
-  val high_bits_mask = 0.U(3.W)
+  io.interrupt := intr_control.io.interrupt
 }

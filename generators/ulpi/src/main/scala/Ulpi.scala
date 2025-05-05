@@ -5,6 +5,18 @@ import chisel3.util._
 import chisel3.util.{switch, is}
 import chisel3.experimental.Analog
 
+class UlpiIO(dataWidth: Int) extends Bundle {
+    val clk = Output(Clock()) // This is the interface clock.
+    
+    val dir = Output(Bool())
+    val stp = Input(Bool())
+    val nxt = Output(Bool())
+
+    /* Need a blackbox to have Verilog's inout for the bidirectional bus.
+       You can have Analog types in Chisel, but you can only connect them with other Analog types. */
+    val data = Flipped(new TristateBusIO(dataWidth))
+}
+
 object UlpiPHY {
     object State extends ChiselEnum {
         val Idle, RxCmd, TxCmd, Turnaround, RxData, TxData, RegGet, RegPut, LowPower = Value
@@ -38,94 +50,103 @@ class UlpiPHY(dataWidth: Int)
 
 
   val io = IO(new Bundle {
-    val clk = Input(Clock()) // 60 MHz
-    val gclk = Output(Clock())
-    val rst = Input(Reset()) 
-    val utm_rst = Output(Reset()) // This resets everything but the interface/registers.
+    val ulpi = new UlpiIO(dataWidth)
 
-    val ulpi_data = Analog(dataWidth.W)
+    //val clk = Input(Clock()) // 60 MHz
+    val rst = Input(Bool())
+    val utm_rst = Output(Reset()) // This resets everything but the interface/registers.
     
-    val ulpi_dir = Output(Bool())
-    val ulpi_stp = Input(Bool())
-    val ulpi_nxt = Output(Bool())
-    
-    // This deliberately is not a Decoupled to match the interface for RX.
+    /* This deliberately is not a Decoupled to match the interface for RX. */
     val tx_valid = Output(Bool())
     val tx_ready = Input(Bool())
     val tx_data = Output(UInt(dataWidth.W))
     val tx_eop = Output(Bool())
+    val op_mode = Output(UInt(2.W))
     
-    // No ready/valid interface for RX because
-    // 1. The LINK should always be ready to receive data
-    // 2. The specifications simply don't have a RX_READY for the reason above.
+    /* No ready/valid interface for RX because
+       1. The LINK should always be ready to receive data
+       2. The specifications simply don't have a RX_READY for the reason above. */
     val rx_valid = Input(Bool())
     val rx_data = Input(UInt(dataWidth.W))
     val rx_active = Input(Bool())
     val rx_error = Input(Bool())
     val rx_linestate = Input(UInt(2.W))
 
-    val vbus_valid = Input(Bool())  
-    val sess_end   = Input(Bool())
-    val a_valid    = Input(Bool()) // Equivalent to UTMI SessValid.
-
     val host_disconnect = Input(Bool())
-    val ld_dig = Input(Bool())     // Equivalent to UTMI ldGnd.
+    val vbus_valid      = Input(Bool())  
+    val sess_end        = Input(Bool())
+    val a_valid         = Input(Bool()) // Equivalent to UTMI SessValid.
+    val ld_dig          = Input(Bool()) // Equivalent to UTMI ldGnd.
 
-    val op_mode = Output(UInt(2.W))
     val suspend_m = Output(Bool()) 
+
+    val DEBUG = Output(State()) // Monitoring the state for simulation/debugging purposes.
   })
-  
+
   /* Register map instantiation and interface definition. */
-  val regmap = Module(new UlpiRegmap(vendorID=0xDEADBEEF, productID=0xBEEFDEAD)) // vendor/device-specific
-  val regmap_info = IO(Flipped(new UlpiRegmapInfo()))
-  val regmap_interface = IO(Flipped(new UlpiRegmapIO()))
-  regmap_interface <> regmap.io
-  regmap.io.clk := io.clk
+  val regmap = Module(new UlpiRegmap(vendorID=0xDEAD, productID=0xBEEF)) // vendor/device-specific
+  val regmap_addr = WireInit(0.U(8.W))
+  val regmap_dataIn = WireInit(0.U(8.W))
+  val regmap_en_r = WireInit(false.B)
+  val regmap_en_w = WireInit(false.B)
+  val regmap_rst_suspend = WireInit(false.B)
+  regmap.io.clk  := clock // io.clk FIXME
+  regmap.io.addr := regmap_addr
+  regmap.io.dataIn := regmap_dataIn
+  regmap.io.en_r := regmap_en_r
+  regmap.io.en_w  := regmap_en_w
+  regmap.io.host_disconnect := io.host_disconnect
+  regmap.io.sess_valid := io.a_valid
+  regmap.io.sess_end := io.sess_end
+  regmap.io.vbus_valid := io.vbus_valid
   regmap.io.rst := io.rst
-  regmap_info <> regmap.info
+  regmap.io.ld_dig := io.ld_dig
+  regmap.io.rst_suspend := regmap_rst_suspend
+  io.op_mode := regmap.info.op_mode
+  io.utm_rst := regmap.info.utm_reset
+  io.suspend_m := regmap.info.suspend_m
+
+
+  /* Common signals. */
+  val ulpi_dir_w = Wire(Bool())
+  val tx_in_progress = WireInit(false.B)
+  val tx_valid_w = WireInit(false.B)
+  val tx_data_w  = WireInit(0.U(8.W))
+  val ulpi_nxt_w = WireInit(false.B)
+  val low_power_active = WireInit(!regmap.info.suspend_m)
 
   /* Low Power mode clock */
   val clk_gate = Module(new ClockGateBlackBox)
-  clk_gate.io.clk := io.clk
+  clk_gate.io.clk := clock // io.clk // FIXME
   clk_gate.io.enable := low_power_active
-  io.gclk := clk_gate.io.gclk
+  io.ulpi.clk := clk_gate.io.gclk
 
   /* Common circuits */
   def risingEdge(x: Bool) = x && !RegNext(x)
 
-  /* Note:
-  I think most things here operate under the principle of "Good code documents itself."
-  But I also believe people have a misplaced faith in their ability to write "good code".
-  So I'm just going to write in comments as I'd like. */
-
-  val ulpi_data_in = Wire(UInt(dataWidth.W))
-  val ulpi_data_out = Wire(UInt(dataWidth.W))
-  ulpi_data_in := io.ulpi_data
-  io.ulpi_data := ulpi_data_out
-
-  // Current state.
+  val ulpi_data_in  = WireInit(0.U(dataWidth.W))
+  val ulpi_data_out = WireInit(0.U(dataWidth.W))
+  ulpi_data_in          := io.ulpi.data.data_in
+  io.ulpi.data.data_out := ulpi_data_out
+  io.ulpi.data.oe       := io.ulpi.nxt // These are the same thing.
+  
   val state = RegInit(Idle)
-  // Next state after turnaround.
-  val next_state = RegInit(Idle)
+  val next_state = RegInit(Idle) // Used for turnaround.
 
   val data_addr  = WireInit(ulpi_data_in(5, 0))
   val data_addr1 = RegNext(data_addr)
   data_addr1 := data_addr(5, 0)
 
-  io.tx_eop := (state === TxData && io.ulpi_stp)
+  io.tx_eop := (state === TxData && io.ulpi.stp)
 
   // By default the LINK is driving data.
-  val ulpi_dir_w = Wire(Bool())
-  val tx_in_progress = Wire(Bool())
-  val low_power_active = WireInit(regmap_info.suspend_m)
-
   ulpi_dir_w := (risingEdge(io.rx_active) && !tx_in_progress) || (state === Turnaround)
-  io.ulpi_dir := ulpi_dir_w || low_power_active
+  io.ulpi.dir := ulpi_dir_w || low_power_active
 
   val txcmd_packet_type  = CmdCode(ulpi_data_in(7, 6))
   val txcmd_packet_type1 = RegNext(txcmd_packet_type)
 
-  val rxcmd_packet = Wire(UInt(8.W))
+  val rxcmd_packet = Wire(Vec(8, Bool()))
   rxcmd_packet(7) := false.B // Carkit mode is optional.
   rxcmd_packet(6) := io.ld_dig
 
@@ -140,30 +161,39 @@ class UlpiPHY(dataWidth: Int)
   rxcmd_packet(0) := io.rx_linestate(0)
 
   /* Low Power Mode Implementation */
-  val (low_power_counter, low_power_wrap) = Counter(r=0 until 6 by 1, enable=low_power_active && io.ulpi_stp, reset=(!io.ulpi_stp))
-  val low_power_message = Wire(UInt(4.W))
-  low_power_message(1, 0) := io.rx_linestate
-  low_power_message(2)    := false.B
-  low_power_message(3)    := regmap_interface.interrupt
+  val (low_power_counter, low_power_wrap) = Counter(r=0 until 6 by 1, enable=low_power_active && io.ulpi.stp, reset=(!io.ulpi.stp))
+  val low_power_message = Wire(Vec(8, Bool()))
+  low_power_message(0) := io.rx_linestate(0)
+  low_power_message(1) := io.rx_linestate(1)
+  low_power_message(2) := false.B
+  low_power_message(3) := regmap.io.interrupt
+  low_power_message(4) := DontCare
+  low_power_message(5) := DontCare
+  low_power_message(6) := DontCare
+  low_power_message(7) := DontCare
 
   /* FSM START */
   switch (state) {
     is (Idle) {
+        // IDLE is somewhat like TXCMD in terms of state transitions, but the bus is idle.
+
         // Low Priority: TX Reg Cmd
-        when (txcmd_packet_type === RegRead || txcmd_packet_type === RegWrite) {
-            state := TxCmd
-            tx_in_progress := true.B
+        when (txcmd_packet_type === RegRead) {
+            state := RegGet
+        }
+        .elsewhen (txcmd_packet_type === RegWrite) {
+            state := RegPut
         }
 
         // Med Priority: PHY Rx
-        when (io.rx_active || regmap_interface.interrupt) {
+        when (io.rx_active || regmap.io.interrupt) {
             state := RxCmd
         }
 
         // High Priority: LINK Tx
-        when (txcmd_packet_type === Transmit) {
+        // The LINK doesn't need to do this, but it is also a defined behavior.
+        when (io.ulpi.stp) {
             state := TxCmd
-            tx_in_progress := true.B
         }
 
         when (low_power_active) {
@@ -172,7 +202,7 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxCmd) {
-        when (io.ulpi_stp) {
+        when (io.ulpi.stp) {
             state := TxCmd
             tx_in_progress := true.B
         }
@@ -188,7 +218,7 @@ class UlpiPHY(dataWidth: Int)
         } .otherwise {
             state := Idle
         }
-        ulpi_data_out := rxcmd_packet
+        ulpi_data_out := rxcmd_packet.asUInt
 
         when (low_power_active) {
             state := LowPower
@@ -196,12 +226,14 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (TxCmd) {
-        when (txcmd_packet_type1 === RegRead) {
+        when (txcmd_packet_type === RegRead) {
             next_state := RegGet
             state := Turnaround
+            regmap.io.en_r := true.B
+            regmap.io.addr := data_addr
         }
 
-        when (txcmd_packet_type1 ===  RegWrite) {
+        when (txcmd_packet_type === RegWrite) {
             state := RegPut
         }
 
@@ -210,17 +242,19 @@ class UlpiPHY(dataWidth: Int)
             state := RxCmd
         }
 
-        when (txcmd_packet_type1 === Transmit && data_addr === 0.U) { 
+        when (txcmd_packet_type === Transmit && data_addr === 0.U) { 
             state := TxData
             // Bug fix: nxt cannot be high this cycle. See ULPI Specification Revision 1.1, Section 3.8.2.2.
             tx_in_progress := true.B
         }
-        .elsewhen (txcmd_packet_type1 === Transmit && data_addr =/= 0.U) {
-            io.tx_valid := true.B
-            io.ulpi_nxt := io.rx_valid
+        .elsewhen (txcmd_packet_type === Transmit && data_addr =/= 0.U) {
+            tx_valid_w := true.B
+            ulpi_nxt_w := io.tx_ready
             tx_in_progress := true.B
+            tx_data_w := ulpi_data_in
+            state := TxData
         }
-        .elsewhen (txcmd_packet_type1 === Special) {
+        .elsewhen (txcmd_packet_type === Special) {
             state := Idle
         }
 
@@ -230,35 +264,40 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxData) {
-        when (io.ulpi_stp) {
+        when (io.ulpi.stp) {
             next_state := TxCmd
             state := Turnaround
         }
         .elsewhen (io.rx_valid) {
             state := RxData
             ulpi_data_out := io.rx_data
-            io.ulpi_nxt := true.B
+            ulpi_nxt_w := true.B
+        }
+        .elsewhen (io.rx_active) {
+            state := RxCmd
+            ulpi_data_out := io.rx_data
+        }
+        .otherwise {
+            state := Idle
         }
     }
 
     is (TxData) {
         // If TX is ready, pull nxt
-        io.ulpi_nxt := io.tx_ready || (data_addr1 === 0.U)  // Bug fix: nxt must be high in the cycle immediately following a NOPID TX CMD.
-        io.tx_valid := !io.ulpi_stp && (data_addr1 =/= 0.U) // Bug fix: Must not transmit a NOPID's PID.
+        ulpi_nxt_w := io.tx_ready || (data_addr1 === 0.U)  // Bug fix: nxt must be high in the cycle immediately following a NOPID TX CMD.
+        tx_valid_w := !io.ulpi.stp && (data_addr1 =/= 0.U) // Bug fix: Must not transmit a NOPID's PID.
         tx_in_progress := true.B
         
-        when (io.ulpi_stp) {
+        when (io.ulpi.stp) {
             state := Idle
             io.tx_eop := true.B
         }
 
-        io.tx_data := ulpi_data_out
+        tx_data_w := ulpi_data_in
     }
 
     is (RegGet) {
-        regmap_interface.en_r := true.B
-        regmap_interface.addr := data_addr1
-        ulpi_data_out := regmap_interface.dataOut
+        ulpi_data_out := regmap.io.dataOut
 
         when (io.rx_active) {
             state := RxCmd 
@@ -269,9 +308,9 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RegPut) {
-        regmap_interface.en_w := true.B
-        regmap_interface.addr := data_addr1
-        regmap_interface.dataIn := ulpi_data_in
+        regmap.io.en_w := true.B
+        regmap_addr := data_addr1
+        regmap_dataIn := ulpi_data_in
 
         /* Bug fix:
         The difference between RegGet and RegPut is that RegPut keeps dir low, so it needs a turnaround cycle.
@@ -290,18 +329,21 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (LowPower) {
-        io.ulpi_data := low_power_message
+        ulpi_data_out := low_power_message.asUInt
         when (low_power_counter === 5.U) {
             state := Idle
-            regmap_interface.rst_suspend := true.B
+            regmap_rst_suspend := true.B
         }
     }
   }
 
   /* Signals for features not implemented by other blocks,
                            or implemented by blocks not present in the project. */
-  val unimp_io = IO(new UlpiUnimplementedIO)
-  unimp_io <> regmap_info
+  //val unimp_io = IO(new UlpiUnimplementedIO)
+
+  io.tx_valid := tx_valid_w
+  io.ulpi.nxt := ulpi_nxt_w
+  io.tx_data := tx_data_w
+
+  io.DEBUG := state
 }
-
-

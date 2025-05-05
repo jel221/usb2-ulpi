@@ -10,9 +10,8 @@ class DLatchIO extends Bundle {
   val q  = Output(Bool())
 }
 
-class DLatchBlackBox extends BlackBox with HasBlackBoxPath {
+class DLatchBlackBox extends BlackBox with HasBlackBoxResource {
   val io = IO(new DLatchIO)
 
-  // Set the path to the Verilog source file
-  addPath("src/main/resources/DLatch.v")
+  addResource("/vsrc//DLatch.v")
 }

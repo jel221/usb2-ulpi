@@ -314,6 +314,13 @@ lazy val fpga_platforms = (project in file("./fpga"))
 
 lazy val utm = (project in file("generators/ulpi"))
   .dependsOn(rocketchip)
-  .settings(libraryDependencies ++= rocketLibDeps.value)
+  .settings(libraryDependencies ++= rocketLibDeps.value ++ Seq(
+      "edu.berkeley.cs" %% "chiseltest" % "0.6.0",
+      "org.scalatest" %% "scalatest" % "3.2.+" % "test",
+      "org.typelevel" %% "spire" % "0.18.0",
+      "org.scalanlp" %% "breeze" % "2.1.0",
+      "junit" % "junit" % "4.13" % "test",
+      "org.scalacheck" %% "scalacheck" % "1.14.3" % "test")
+  )
   .settings(chiselSettings)
   .settings(commonSettings)

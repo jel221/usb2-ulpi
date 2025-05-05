@@ -1,7 +1,6 @@
 module DLatch (
     input  d,
     input  en,
-    input  rst,
     output reg q 
 );
 

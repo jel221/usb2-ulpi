@@ -41,43 +41,47 @@ class UlpiBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
 trait UtmTopIO extends Bundle {}
 
 trait UtmTop extends HasRegMap {
+  val dataWidth: Int = 8
   val io: UtmTopIO
-  val clock: Clock
   val reset: Reset
 
-  val utmReset = Wire(Bool());
+  val utmReset = Wire(Reset());
   val stp_pulse = RegInit(false.B)
 
-  val ulpi_data_out = Wire(UInt(8.W))
-  val ulpi_data_in = Wire(UInt(8.W))
-  val ulpi_dir = Wire(Bool());
-  val ulpi_stp = Wire(Bool());
-  val ulpi_nxt = Wire(Bool());
-
-  // TODO: Hook up utmReset
-
   val utm = withReset(utmReset) {
-    Module(new UlpiPHY(8))
+    Module(new UlpiPHY(dataWidth))
   }
 
-  ulpi_data_out := utm.io.ulpi_data
-  utm.io.ulpi_data  := ulpi_data_in
+  val bus = Module(new TristateBusBlackBox(dataWidth))
+  val ulpi = IO(Flipped(new UlpiIO(dataWidth)))
+  
+  ulpi.data <> bus.io
+
+  bus.io.bus <> ulpi.data.bus
+  utm.io.rst := utmReset
+
+  ulpi.clk := utm.io.ulpi.clk
+  ulpi.dir := utm.io.ulpi.dir
+  utm.io.ulpi.stp := ulpi.stp
+  ulpi.nxt := utm.io.ulpi.nxt
+  
+  bus.io.oe := !ulpi.dir
 
   regmap(
     0x00 -> Seq(
-      RegField.w(1, ulpi_stp)
+      RegField.w(1, ulpi.stp)
     ),
     0x04 -> Seq(
-      RegField.r(8, ulpi_data_out)
+      RegField.r(8, bus.io.data_in)
     ),
     0x08 -> Seq(
-      RegField.w(8, ulpi_data_in)
+      RegField.w(8, bus.io.data_out)
     ),
     0x0C-> Seq(
-      RegField.r(1, ulpi_dir)
+      RegField.r(1, ulpi.dir)
     ),
     0x10 -> Seq(
-      RegField.r(1, ulpi_nxt)
+      RegField.r(1, ulpi.nxt)
     ),
   )
 }
