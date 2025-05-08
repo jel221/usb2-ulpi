@@ -1,59 +1,44 @@
-# SoC design parameters
 
-# Specify clock signals
-vlsi.inputs.clocks: [
-  {name: "clock_uncore", period: "20ns", uncertainty: "1ns"}
-]
+# Hierarchical flow
+vlsi.inputs.hierarchical:
+  mode: hierarchical
+  top_module: ChipTop
+  config_source: manual
+  manual_modules:
+  - ChipTop:
+    - UlpiTop
 
-# Placement constraints
-vlsi.inputs.placement_constraints:
-  - path: "ChipTop"
-    type: toplevel
-    x: 0
-    y: 0
-    width: 3588
-    height: 5188
-    margins:
-      left: 249.78
-      right: 249.78
-      top: 252.08
-      bottom: 252.08
+  manual_placement_contraints:
+  - ChipTop:
+    - {path: "ChipTop",
+      type: toplevel,
+      x: 0,
+      y: 0,
+      width: 3588,
+      height: 5188,
+      }
+    - {path: "ChipTop/system/utm/utm",
+      type: hardmacro,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 200,
+      }
 
-    # dcache
-  - path: ChipTop/system/tile_prci_domain/tile_reset_domain_tile/dcache/data/data_arrays_0/data_arrays_0_ext/mem_0_0
-    type: hardmacro
-    x: 300
-    y: 355
-    orientation: my90
-  - path: ChipTop/system/tile_prci_domain/tile_reset_domain_tile/dcache/tag_array_0/tag_array_0_ext/mem_0_0
-    type: hardmacro
-    x: 470
-    y: 1250
-    orientation: my90
+  - UlpiTop:
+    - {path: "UlpiTop",
+      type: toplevel,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 200}
 
-    # icache
-  - path: ChipTop/system/tile_prci_domain/tile_reset_domain_tile/frontend/icache/data_arrays_0_0/data_arrays_0_0_ext/mem_0_0
-    type: hardmacro
-    x: 2750
-    y: 355
-    orientation: r270
-  - path: ChipTop/system/tile_prci_domain/tile_reset_domain_tile/frontend/icache/data_arrays_1_0/data_arrays_0_0_ext/mem_0_0
-    type: hardmacro
-    x: 2750
-    y: 950
-    orientation: r270
-  - path: ChipTop/system/tile_prci_domain/tile_reset_domain_tile/frontend/icache/tag_array_0/tag_array_0_0_ext/mem_0_0
-    type: hardmacro
-    x: 3020
-    y: 1550
-    orientation: r270
-
-    # srambist
-  - path: ChipTop/system/srambist/sram
-    type: hardmacro
-    x: 470
-    y: 2100
-    orientation: my90
+  constraints:
+    - ChipTop:
+      - vlsi.inputs.pin.assignments:  [{pins: "*", layers: ["met2", "met4"], side: "bottom"}]
+      - vlsi.inputs.clocks: [ {name: "clock_uncore", period: "16.6ns", uncertainty: "1ns"}]
+    - UlpiTop:
+      - vlsi.inputs.pin.assignments:  [{pins: "*", layers: ["met2", "met4"], side: "bottom"}]
 
 # Power straps
 par.power_straps_mode: generate
@@ -81,9 +66,8 @@ par.generate_power_straps_options:
 
 # Pin placement constraints
 vlsi.inputs.pin_mode: generated
-vlsi.inputs.pin.generate_mode: semi_auto
 vlsi.inputs.pin.assignments: [
-  {pins: "*", layers: ["met2", "met4"], side: "bottom"}
+      {pins: "*", layers: ["met2", "met4"], side: "bottom"}
 ]
 
 # DRC/LVS modifiers
@@ -94,7 +78,3 @@ lvs.inputs:
   additional_lvs_text_mode: "append"
   additional_lvs_text: "lvs_black_box sram22_64x32m4w32_macro -gray"
 
-# Power settings
-power.inputs:
-  database: "build/chipyard.harness.TestHarness.SramBistConfig-ChipTop/par-rundir/ChipTop_FINAL"
-  level: "par"
