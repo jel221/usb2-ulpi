@@ -3,6 +3,8 @@ package utm
 import chisel3._
 import chiseltest._
 import org.scalatest.funspec.AnyFunSpec
+//import chiseltest.experimental.TestOptionBuilder._
+import chiseltest.simulator.WriteVcdAnnotation
 
 class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
   import UlpiPHY.State
@@ -12,7 +14,7 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
 
     it("Reads and writes to a scratch register") {
 
-      test(new UlpiPHY(8)) { phy =>
+      test(new UlpiPHY(8)).withAnnotations(Seq(WriteVcdAnnotation)) { phy =>
         phy.io.DEBUG.expect(Idle)
         phy.clock.step(1)
 
@@ -51,7 +53,7 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(RxCmd)
-        phy.io.dir.expect(0)
+        phy.io.dir.expect(1)
         phy.io.rx_data.poke(0x00) // This is immaterial.
         phy.clock.step(1)
 
@@ -88,7 +90,7 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(RxCmd)
-        phy.io.dir.expect(0)
+        phy.io.dir.expect(1)
         phy.io.rx_data.poke(0x00) // This is immaterial.
         phy.clock.step(1)
 
@@ -102,17 +104,18 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.io.rx_data.poke(0x1D) // b1101_0000: Read from the scratch register.
         phy.io.data_out.expect(0x1D)
         phy.io.stp.poke(1)
-        phy.io.dir.expect(0)
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(Turnaround)
         phy.io.stp.poke(0)
+        phy.io.dir.expect(0)
         phy.clock.step(1)
 
         phy.io.data_in.poke(0x4E)
         phy.io.DEBUG.expect(TxCmd)
         phy.io.tx_ready.poke(0)
         phy.io.tx_valid.expect(1)
+        phy.io.dir.expect(0)
         phy.io.tx_data.expect(0x4E)
         phy.io.nxt.expect(0)
         phy.clock.step(1)
@@ -121,11 +124,14 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.io.tx_ready.poke(1)
         phy.io.tx_valid.expect(1)
         phy.io.tx_data.expect(0x4E)
+        phy.io.dir.expect(0)
         phy.clock.step(1)
 
         phy.io.stp.poke(1)
         phy.io.tx_valid.expect(0)
         phy.io.tx_eop.expect(1)
+        phy.io.dir.expect(0)
+        phy.io.rx_active.poke(0)
         phy.clock.step(1)
 
         phy.io.dir.expect(0)
@@ -155,42 +161,50 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.clock.step(1) // Technically turnaround.
 
         phy.io.DEBUG.expect(LowPower)
+        phy.io.dir.expect(1)
         // phy.io.clk.expect(0) Cannot check this, because Chisel sim does not support latches.
         phy.clock.step(5)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(1)
+        phy.io.dir.expect(1)
         phy.clock.step(3)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(0)
+        phy.io.dir.expect(1)
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(1)
+        phy.io.dir.expect(1)
         phy.clock.step(3)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(0)
+        phy.io.dir.expect(1)
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(1)
+        phy.io.dir.expect(1)
         phy.clock.step(4)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(0)
+        phy.io.dir.expect(1)
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(LowPower)
 
         phy.io.stp.poke(1)
+        phy.io.dir.expect(1)
         phy.clock.step(6)
 
         phy.io.DEBUG.expect(Idle)
@@ -211,7 +225,7 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(RxCmd)
-        phy.io.dir.expect(0)
+        phy.io.dir.expect(1)
         phy.io.rx_data.poke(0x00)
         phy.clock.step(1)
 
@@ -225,7 +239,7 @@ class UlpiPHYTester extends AnyFunSpec with ChiselScalatestTester {
         phy.io.rx_data.poke(0x1D) // b1101_0000: Read from the scratch register.
         phy.io.data_out.expect(0x1D)
         phy.io.stp.poke(1)
-        phy.io.dir.expect(0)
+        phy.io.dir.expect(1)
         phy.clock.step(1)
 
         phy.io.DEBUG.expect(Turnaround)

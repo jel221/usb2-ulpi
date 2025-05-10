@@ -10,40 +10,13 @@ import freechips.rocketchip.tilelink._
 import chisel3.experimental.Analog
 
 
-class UlpiBlackBox(dataWidth: Int) extends BlackBox with HasBlackBoxResource {
-  //require(dataWidth == 8 || dataWidth == 16, "UTMI data width must be 8 or 16 bits")
-  require(dataWidth == 8, "This interface does not support 4 or 16-bit operations.")
-    
-  val io = IO(new Bundle {
-    val clk = Input(Clock()) // 60 MHz
-    val rst = Input(Reset())
-
-    val ulpi_data = Analog(dataWidth.W)
-    
-    val ulpi_dir = Output(Bool())
-    val ulpi_stp = Input(Bool())
-    val ulpi_nxt = Output(Bool())
-    
-    val tx_valid = Output(Bool())
-    val tx_ready = Input(Bool())
-    val tx_data = Output(UInt(dataWidth.W))
-    val tx_eop = Output(Bool())
-    
-    val rx_valid = Input(Bool())
-    val rx_ready = Output(Bool())
-    val rx_data = Input(UInt(dataWidth.W))
-    val rx_active = Input(Bool())
-    val rx_error = Input(Bool())
-    val rx_linestate = Input(UInt(2.W))
-  })
-}
-
 trait UtmTopIO extends Bundle {}
 
 trait UtmTop extends HasRegMap {
   val dataWidth: Int = 8
   val io: UtmTopIO
   val reset: Reset
+  val clock: Clock
 
   val stp_pulse = RegInit(false.B)
 

@@ -7,8 +7,8 @@ vlsi.inputs.hierarchical:
   manual_modules:
   - ChipTop:
     - UlpiTop
-
-  manual_placement_contraints:
+    
+  manual_placement_constraints:
   - ChipTop:
     - {path: "ChipTop",
       type: toplevel,
@@ -16,13 +16,19 @@ vlsi.inputs.hierarchical:
       y: 0,
       width: 3588,
       height: 5188,
+      margins: {
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0
+      }
       }
     - {path: "ChipTop/system/utm/utm",
       type: hardmacro,
       x: 0,
       y: 0,
-      width: 100,
-      height: 200,
+      width: 3588,
+      height: 5188
       }
 
   - UlpiTop:
@@ -31,7 +37,17 @@ vlsi.inputs.hierarchical:
       x: 0,
       y: 0,
       width: 100,
-      height: 200}
+      height: 200,
+      margins: {
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0
+      }}
+
+  custom_sdc_constraints: [
+      "set_false_path -from io_data[*]"
+  ]
 
   constraints:
     - ChipTop:
@@ -39,6 +55,11 @@ vlsi.inputs.hierarchical:
       - vlsi.inputs.clocks: [ {name: "clock_uncore", period: "16.6ns", uncertainty: "1ns"}]
     - UlpiTop:
       - vlsi.inputs.pin.assignments:  [{pins: "*", layers: ["met2", "met4"], side: "bottom"}]
+      - vlsi.inputs.clocks: [ {name: "clock", period: "16.6ns", uncertainty: "1ns"}]
+
+vlsi.inputs.custom_sdc_constraints: [
+  "set_false_path -from io_data[*]"
+]
 
 # Power straps
 par.power_straps_mode: generate
