@@ -1,0 +1,259 @@
+************************************************************************
+* auCdl Netlist:
+* 
+* Library Name:  pll
+* Top Cell Name: pll_full
+* View Name:     schematic
+* Netlisted on:  May 10 12:07:32 2025
+************************************************************************
+
+*.BIPOLAR
+*.RESI = 2000 
+*.RESVAL
+*.CAPVAL
+*.DIOPERI
+*.DIOAREA
+*.EQUATION
+*.SCALE METER
+*.MEGA
+.PARAM
+
+
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    vco_for_pll_full
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT vco_for_pll_full IREF VDD VSS V_ctrl V_n V_p
+*.PININFO IREF:B VDD:B VSS:B V_ctrl:B V_n:B V_p:B
+MNM6 V_ctrl V_n V_ctrl VSS nfet_01v8_lvt W=20u L=150n M=10
+MNM5 V_ctrl V_p V_ctrl VSS nfet_01v8_lvt W=20u L=150n M=10
+MNM9 net1 IREF VSS VSS nfet_01v8_lvt W=1u L=150n M=9
+MNM7 V_n V_p net1 VSS nfet_01v8_lvt W=1u L=150n M=25
+MNM8 V_p V_n net1 VSS nfet_01v8_lvt W=1u L=150n M=25
+MNM10 IREF IREF VSS VSS nfet_01v8_lvt W=1u L=150n M=5
+MPM0 V_n V_p VDD VDD pfet_01v8_lvt W=1u L=350n M=16
+MPM1 V_p V_n VDD VDD pfet_01v8_lvt W=1u L=350n M=16
+RR0 V_p V_n $[res_generic_m5] r=9.28m w=5u l=1.6u
+CC2 V_p V_n $[cap_mim_m3__base] m=1 l=10.5u w=10.5u
+.ENDS
+
+************************************************************************
+* Library Name: sky130_scl_9T_mod
+* Cell Name:    DFFRX1
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT DFFRX1 CK D Q QN RN VDD VSS
+*.PININFO CK:I D:I RN:I VDD:I VSS:I Q:O QN:O
+Mmn36 n25 mout n27 VSS nfet_01v8 W=425n L=150n M=1
+Mmn35 n27 RN VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn37 n20 CKbb n25 VSS nfet_01v8 W=425n L=150n M=1
+Mmn26 n20 CKb n21 VSS nfet_01v8 W=425n L=150n M=1
+Mmn25 n21 D VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn57 QN qint VSS VSS nfet_01v8 W=760n L=150n M=1
+Mmn55 Q qbint VSS VSS nfet_01v8 W=760n L=150n M=1
+Mmn45 n35 RN VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn46 qbint n30 n35 VSS nfet_01v8 W=425n L=150n M=1
+Mmn51 n30 CKb n40 VSS nfet_01v8 W=425n L=150n M=1
+Mmn50 n40 qbint VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn21 CKbb CKb VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn40 n30 CKbb mout VSS nfet_01v8 W=425n L=150n M=1
+Mmn30 mout n20 VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn56 qint qbint VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmn20 CKb CK VSS VSS nfet_01v8 W=425n L=150n M=1
+Mmp26 n20 CKbb n22 VDD pfet_01v8 W=625n L=150n M=1
+Mmp25 n22 D VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp51 n30 CKbb n41 VDD pfet_01v8 W=625n L=150n M=1
+Mmp50 n41 qbint VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp57 QN qint VDD VDD pfet_01v8 W=1.13u L=150n M=1
+Mmp55 Q qbint VDD VDD pfet_01v8 W=1.13u L=150n M=1
+Mmp20 CKb CK VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp21 CKbb CKb VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp36 n26 mout VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp30 mout n20 VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp35 n26 RN VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp37 n20 CKb n26 VDD pfet_01v8 W=625n L=150n M=1
+Mmp46 qbint n30 VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp40 n30 CKb mout VDD pfet_01v8 W=625n L=150n M=1
+Mmp45 qbint RN VDD VDD pfet_01v8 W=625n L=150n M=1
+Mmp56 qint qbint VDD VDD pfet_01v8 W=625n L=150n M=1
+.ENDS
+
+************************************************************************
+* Library Name: sky130_scl_9T_mod
+* Cell Name:    NAND2X1
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT NAND2X1 A B VDD VSS Y
+*.PININFO A:I B:I VDD:I VSS:I Y:O
+Mmn1 Y B n0 VSS nfet_01v8 W=760n L=150n M=1
+Mmn0 n0 A VSS VSS nfet_01v8 W=760n L=150n M=1
+Mmp1 Y B VDD VDD pfet_01v8 W=1.13u L=150n M=1
+Mmp0 Y A VDD VDD pfet_01v8 W=1.13u L=150n M=1
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    pfd_dff
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT pfd_dff VDD VSS div down ref up upbar
+*.PININFO VDD:B VSS:B div:B down:B ref:B up:B upbar:B
+XX9 div VDD down net4 net2 VDD VSS / DFFRX1
+XX8 ref VDD up upbar net2 VDD VSS / DFFRX1
+XX10 down up VDD VSS net2 / NAND2X1
+.ENDS
+
+************************************************************************
+* Library Name: sky130_scl_9T_mod
+* Cell Name:    BUFX2
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT BUFX2 A VDD VSS Y
+*.PININFO A:I VDD:I VSS:I Y:O
+Mmn1 VSS n0 Y VSS nfet_01v8 W=1.52u L=150n M=1
+Mmn0 VSS A n0 VSS nfet_01v8 W=425n L=150n M=1
+Mmp1 Y n0 VDD VDD pfet_01v8 W=2.26u L=150n M=1
+Mmp0 n0 A VDD VDD pfet_01v8 W=625n L=150n M=1
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    charge_pump_ota
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT charge_pump_ota IREF VDD VSS vinn vinp vout
+*.PININFO IREF:B VDD:B VSS:B vinn:B vinp:B vout:B
+MNM7 vout net1 VSS VSS nfet_01v8 W=1u L=1u M=1
+MNM6 net1 net1 VSS VSS nfet_01v8 W=1u L=1u M=1
+MPM5 IREF IREF VDD VDD pfet_01v8 W=1u L=1u M=4
+MPM4 net3 IREF VDD VDD pfet_01v8 W=1u L=1u M=4
+MPM3 net1 vinp net3 VDD pfet_01v8 W=1u L=1u M=54
+MPM2 vout vinn net3 VDD pfet_01v8 W=1u L=1u M=54
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    charge_pump_servo_loop
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT charge_pump_servo_loop IREF IREF_OTA VDD VSS Vctrl down up
+*.PININFO IREF:B IREF_OTA:B VDD:B VSS:B Vctrl:B down:B up:B
+XI0 IREF_OTA VDD VSS Vctrl Vctrl_mirror Vb / charge_pump_ota
+MNM5 net11 VDD VSS VSS nfet_01v8 W=1u L=1u M=5
+MNM4 IREF IREF net11 VSS nfet_01v8 W=1u L=1u M=6
+MNM3 net10 VDD VSS VSS nfet_01v8 W=1u L=1u M=5
+MNM2 Vctrl_mirror IREF net10 VSS nfet_01v8 W=1u L=1u M=6
+MNM1 net4 down VSS VSS nfet_01v8 W=1u L=1u M=5
+MNM0 Vctrl IREF net4 VSS nfet_01v8 W=1u L=1u M=6
+MPM3 net5 up VDD VDD pfet_01v8_lvt W=1u L=350n M=5
+MPM2 net6 VSS VDD VDD pfet_01v8_lvt W=1u L=350n M=5
+MPM0 Vctrl Vb net5 VDD pfet_01v8_lvt W=1u L=350n M=3
+MPM1 Vctrl_mirror Vb net6 VDD pfet_01v8_lvt W=1u L=350n M=3
+CC0 Vb VSS $[cap_mim_m3__base] m=5 l=30u w=30u
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    lead_lag_filter
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT lead_lag_filter VSS Vctrl
+*.PININFO VSS:B Vctrl:B
+RR0 Vctrl net5 $[res_generic_m1] r=45.4545m w=550n l=200n
+RR1 net5 net2 VSS $[res_high_po_0p35] r=10.6017K w=350n l=9u
+CC0 Vctrl VSS $[cap_mim_m3__base] m=3 l=30u w=30u
+CC1 net2 VSS $[cap_mim_m3__base] m=50 l=30u w=30u
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    divider_dff_5_v2
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT divider_dff_5_v2 VDD VSS in out rst
+*.PININFO VDD:B VSS:B in:B out:B rst:B
+XX15 in net22 net21 net23 rst VDD VSS / DFFRX1
+XX13 in net1 net13 net31 rst VDD VSS / DFFRX1
+XX16 net25 net24 net26 net28 rst VDD VSS / DFFRX1
+XX14 in net13 net22 net18 rst VDD VSS / DFFRX1
+XX19 net21 net26 VDD VSS out / NAND2X1
+XX18 in in VDD VSS net25 / NAND2X1
+XX12 net22 net21 VDD VSS net1 / NAND2X1
+XX17 net18 net31 VDD VSS net24 / NAND2X1
+.ENDS
+
+************************************************************************
+* Library Name: sky130_scl_9T_mod
+* Cell Name:    INVX1
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT INVX1 A VDD VSS Y
+*.PININFO A:I VDD:I VSS:I Y:O
+Mmp0 Y A VDD VDD pfet_01v8 W=1.13u L=150n M=1
+Mmn0 Y A VSS VSS nfet_01v8 W=760n L=150n M=1
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    divider_c2mos_2
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT divider_c2mos_2 VDD VSS vin_n vin_p vout
+*.PININFO VDD:B VSS:B vin_n:B vin_p:B vout:B
+MPM1 net1 vout VDD VDD pfet_01v8 W=1.13u L=150n M=1
+MPM3 net21 net18 VDD VDD pfet_01v8 W=1.13u L=150n M=1
+MPM2 net34 vin_p net21 VDD pfet_01v8 W=1.13u L=150n M=1
+MPM0 net18 vin_n net1 VDD pfet_01v8 W=1.13u L=150n M=1
+XX0 net34 VDD VSS vout / INVX1
+MNM3 net34 vin_n net20 VSS nfet_01v8 W=760n L=150n M=1
+MNM1 net9 vout VSS VSS nfet_01v8 W=760n L=150n M=1
+MNM0 net18 vin_p net9 VSS nfet_01v8 W=760n L=150n M=1
+MNM2 net20 net18 VSS VSS nfet_01v8 W=760n L=150n M=1
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    divider_c2mos_50
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT divider_c2mos_50 VDD VSS out rst vin_n vin_p
+*.PININFO VDD:B VSS:B out:B rst:B vin_n:B vin_p:B
+XX22 VDD VSS net4 out rst / divider_dff_5_v2
+XX21 VDD VSS net5 net4 rst / divider_dff_5_v2
+XX24 VDD VSS vin_n vin_p net5 / divider_c2mos_2
+.ENDS
+
+************************************************************************
+* Library Name: pll
+* Cell Name:    pll_full
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT pll_full IREF_CP IREF_OTA IREF_VCO VDD VSS Vctrl div down ref rst up 
++ upbar voutn voutn_buf voutp voutp_buf
+*.PININFO IREF_CP:B IREF_OTA:B IREF_VCO:B VDD:B VSS:B Vctrl:B div:B down:B 
+*.PININFO ref:B rst:B up:B upbar:B voutn:B voutn_buf:B voutp:B voutp_buf:B
+XI1 IREF_VCO VDD VSS Vctrl voutn voutp / vco_for_pll_full
+XX22 VDD VSS div down ref up upbar / pfd_dff
+XX0 voutp VDD VSS voutp_buf / BUFX2
+XX6 voutn VDD VSS voutn_buf / BUFX2
+XI7 IREF_CP IREF_OTA VDD VSS Vctrl down upbar / charge_pump_servo_loop
+MNM7 Vctrl rst VSS VSS nfet_01v8_lvt W=50u L=150n M=1
+XX33 VSS Vctrl / lead_lag_filter
+XX20 VDD VSS div VDD voutn_buf voutp_buf / divider_c2mos_50
+.ENDS
+
