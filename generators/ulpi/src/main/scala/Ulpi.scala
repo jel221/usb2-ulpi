@@ -50,7 +50,7 @@ class UlpiPHY(dataWidth: Int)
     val data_out = Output(UInt(dataWidth.W))
     val data_in = Input(UInt(dataWidth.W))
 
-    //val clk = Input(Clock()) // 60 MHz
+    //val in_clk = Input(Clock()) // 60 MHz
     val rst = Input(Bool())
     val utm_rst = Output(Reset()) // This resets everything but the interface/registers.
     
@@ -88,7 +88,7 @@ class UlpiPHY(dataWidth: Int)
   val regmap_en_r = WireInit(false.B)
   val regmap_en_w = WireInit(false.B)
   val regmap_rst_suspend = WireInit(false.B)
-  regmap.io.clk  := clock // io.clk FIXME
+  regmap.io.clk  := clock // FIXME: If you clockgate the regmap
   regmap.io.addr := regmap_addr
   regmap.io.dataIn := regmap_dataIn
   regmap.io.en_r := regmap_en_r
@@ -106,15 +106,16 @@ class UlpiPHY(dataWidth: Int)
 
   /* Common signals. */
   val ulpi_dir_w = Wire(Bool())
-  val tx_in_progress = WireInit(false.B)
+  val tx_in_progress = WireInit(true.B)
   val tx_valid_w = WireInit(false.B)
   val tx_data_w  = WireInit(0.U(8.W))
   val ulpi_nxt_w = WireInit(false.B)
   val low_power_active = WireInit(!regmap.info.suspend_m)
+  val stp1 = RegNext(io.stp)
 
   /* Low Power mode clock */
   val clk_gate = Module(new ClockGate)
-  clk_gate.io.clk := clock // io.clk // FIXME
+  clk_gate.io.clk := clock
   clk_gate.io.enable := low_power_active
   io.clk := clk_gate.io.gclk
 
@@ -132,12 +133,11 @@ class UlpiPHY(dataWidth: Int)
 
   val data_addr  = WireInit(ulpi_data_in(5, 0))
   val data_addr1 = RegNext(data_addr)
-  data_addr1 := data_addr(5, 0)
 
   io.tx_eop := (state === TxData && io.stp)
 
   // By default the LINK is driving data.
-  ulpi_dir_w := (risingEdge(io.rx_active) && !tx_in_progress) || (state === Turnaround)
+  ulpi_dir_w := (io.rx_active && !tx_in_progress)
   io.dir := ulpi_dir_w || low_power_active
 
   val txcmd_packet_type  = CmdCode(ulpi_data_in(7, 6))
@@ -176,7 +176,10 @@ class UlpiPHY(dataWidth: Int)
 
         // Low Priority: TX Reg Cmd
         when (txcmd_packet_type === RegRead) {
-            state := RegGet
+            next_state := RegGet
+            state := Turnaround
+            regmap.io.en_r := true.B
+            regmap.io.addr := data_addr
         }
         .elsewhen (txcmd_packet_type === RegWrite) {
             state := RegPut
@@ -185,6 +188,7 @@ class UlpiPHY(dataWidth: Int)
         // Med Priority: PHY Rx
         when (io.rx_active || regmap.io.interrupt) {
             state := RxCmd
+            tx_in_progress := false.B
         }
 
         // High Priority: LINK Tx
@@ -199,9 +203,10 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxCmd) {
+        tx_in_progress := false.B
+
         when (io.stp) {
             state := TxCmd
-            tx_in_progress := true.B
         }
 
         when (io.rx_active && io.rx_valid) {
@@ -263,6 +268,7 @@ class UlpiPHY(dataWidth: Int)
     }
 
     is (RxData) {
+        tx_in_progress := false.B
         when (io.stp) {
             next_state := TxCmd
             state := Turnaround
@@ -325,6 +331,8 @@ class UlpiPHY(dataWidth: Int)
 
     is (Turnaround) {
         state := next_state
+
+        tx_in_progress := (next_state === TxCmd)
     }
 
     is (LowPower) {
